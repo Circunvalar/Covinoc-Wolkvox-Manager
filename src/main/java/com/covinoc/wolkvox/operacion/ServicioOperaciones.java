@@ -8,6 +8,8 @@ import com.covinoc.wolkvox.error.NoEncontradoException;
 import com.covinoc.wolkvox.error.ValidacionException;
 import com.covinoc.wolkvox.fuente.ConectorWolkvox;
 import com.covinoc.wolkvox.persistencia.AsignacionPlanta;
+import com.covinoc.wolkvox.persistencia.Campana;
+import com.covinoc.wolkvox.persistencia.ExporteCampana;
 import com.covinoc.wolkvox.persistencia.Operacion;
 import com.covinoc.wolkvox.persistencia.PerfilAlertas;
 import com.covinoc.wolkvox.persistencia.Regla;
@@ -33,9 +35,12 @@ import jakarta.transaction.Transactional;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 
@@ -338,6 +343,7 @@ public class ServicioOperaciones {
                 SkillOperacion.seleccionadas(op.id),
                 op.perfilActivo == null ? null : Optional.ofNullable(PerfilAlertas.buscar(op.id, op.perfilActivo))
                         .map(p -> p.nombre).orElse(null),
+                campanas(op.id),
                 op.actualizadaEn,
                 op.actualizadaPor,
                 op.version);
@@ -360,6 +366,21 @@ public class ServicioOperaciones {
         } catch (RuntimeException e) {
             return "(no se puede leer: vuelve a escribirlo)";
         }
+    }
+
+    private VistaOperacion.Campanas campanas(long operacionId) {
+        List<Campana> registradas = Campana.deOperacion(operacionId);
+        Map<Long, ExporteCampana> ultimos = new HashMap<>();
+        for (ExporteCampana e : ExporteCampana.desde(operacionId, LocalDate.now(reloj).atStartOfDay())) {
+            if (e.campanaId != null) {
+                ultimos.putIfAbsent(e.campanaId, e);
+            }
+        }
+        int exportadas = (int) registradas.stream()
+                .map(c -> ultimos.get(c.id))
+                .filter(e -> e != null && e.resultado != ExporteCampana.Resultado.ERROR)
+                .count();
+        return new VistaOperacion.Campanas(registradas.size(), exportadas);
     }
 
     private static VistaOperacion.UltimoReporte ultimoReporte(long operacionId) {

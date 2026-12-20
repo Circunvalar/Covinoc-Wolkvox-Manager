@@ -33,9 +33,14 @@ public record VistaOperacion(
         OrigenPlanta plantaOrigen,
         List<String> skillsSeleccionadas,
         String perfilActivo,
+        Campanas campanas,
         LocalDateTime actualizadaEn,
         String actualizadaPor,
         long version) {
+
+    /** Campañas registradas y cuántas ya tienen exporte de hoy (el último no falló). */
+    public record Campanas(int total, int exportadasHoy) {
+    }
 
     public record UltimoReporte(long id, ResultadoReporte.Estado estado, LocalDateTime inicio, int alertas,
                                 String motivoError) {

@@ -13,7 +13,9 @@ Todo se maneja desde la página: no hay que tocar archivos ni saber programar.
 
 ## Cómo abrirla
 
-Requisitos: Java 21 y Maven.
+Requisitos: Java 21 y Maven. La primera compilación descarga sola una copia de Node.js en la carpeta
+`.quinoa/` del proyecto y las librerías de la página (necesita acceso a nodejs.org y al registro de
+npm, solo para compilar). El `.jar` resultante ya trae la página y no necesita Node para funcionar.
 
 1. Doble clic en **`ejecutar.bat`** (la primera vez compila la aplicación).
 2. Se abre sola en el navegador: **http://localhost:8080**
@@ -39,8 +41,8 @@ Los datos quedan en la carpeta `datos/` (base de datos local).
 | Elegir qué skills se reportan (filtro principal) | Operación → **Skills**: marcar una o varias. Se puede escribir una skill para buscarla en la planta y en Wolkvox, o consultar en Wolkvox las skills de todos los agentes. |
 | Cambiar rápido de configuración | Operación → **Perfiles**: 3 perfiles fijos por operación. Cada uno guarda reglas, skills y envío a Teams; *Aplicar* lo activa. |
 | Ver todas las alertas del día | Operación → **Reportes** → *Alertas del día*: totales por skill y Excel del día. |
-| Crear usuarios | **Usuarios** (barra superior, solo administradores). |
-| Modo claro u oscuro, cerrar sesión | **Configuración** (barra superior). |
+| Crear usuarios | Menú de la sesión (arriba a la derecha) → **Usuarios** (solo el usuario maestro del `.env`). |
+| Modo claro u oscuro, cerrar sesión | Botón sol/luna y menú de la sesión (barra superior), o **Configuración**. |
 | Definir los tiempos límite (alertas) | Operación → **Reglas**: tabla de estados y minutos. Los estados que llegan de Wolkvox aparecen para agregarlos con un clic. También se puede exportar/importar en Excel. |
 | Personalizar la tarjeta de Teams | Operación → **Tarjeta de Teams**: editor visual con vista previa en vivo, o modo avanzado (JSON). *Enviar prueba* la manda al canal. |
 | Generar un reporte ya | Botón **Generar reporte ahora** (en la lista o en la pestaña Reportes). |
@@ -138,9 +140,10 @@ mvn package -Dquarkus.profile=nube
 ## Para desarrolladores
 
 ```
-mvn quarkus:dev     modo desarrollo (recarga en caliente)
-mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-3.0.0-runner.jar
+mvn quarkus:dev     modo desarrollo: Java y página con recarga en caliente (Vite en el puerto 5173)
+mvn test            pruebas Java (unitarias + flujo completo con Wolkvox y Teams simulados)
+mvn package         pruebas Java + pruebas de la página (vitest) y genera
+                    target/covinoc-wolkvox-manager-4.0.0-runner.jar con la página incluida
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):
@@ -162,8 +165,21 @@ persistencia/   Entidades (H2 local / PostgreSQL nube); migraciones en resources
 config/, excel/, dominio/, error/, util/
 ```
 
-Página web: `src/main/resources/META-INF/resources/` (HTML + JavaScript sin compilación;
-cada pantalla es un módulo en `js/vistas/`).
+Página web: `src/main/webui/` — React 19 + TypeScript + Mantine, compilada con Vite e incluida en
+el `.jar` por la extensión Quinoa (no hay un servidor aparte).
+
+```
+src/main.tsx, login.tsx     entradas de la página principal y del inicio de sesión
+src/rutas.tsx               rutas (#/operacion/:id/campanas, /exportes, /alertas/..., /datos)
+src/api/                    cliente HTTP (sesión, anti-CSRF) y tipos de las respuestas
+src/paginas/                pantallas; paginas/operacion/ tiene los apartados de cada operación
+src/componentes/            piezas comunes (tablas, avisos, vista previa de Teams)
+src/pruebas/                pruebas con vitest (cd src/main/webui && npm test)
+```
+
+La página respeta la política de seguridad estricta (`script-src 'self'; style-src 'self'`): los
+estilos del tema se generan al compilar, así que no se deben usar componentes que inyecten
+`<style>` en tiempo de ejecución (por ejemplo AppShell de Mantine).
 
 **Para integrar con los sistemas de la empresa**: otro canal de alertas = implementar `Notificador`
 y agregarlo en `FabricaNotificadores`; planta activa desde la base analítica = configurar `ALERTAS_PLANTA_BD_URL/_USUARIO/_CLAVE` en el

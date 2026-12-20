@@ -6,7 +6,7 @@
 
     <groupId>com.covinoc</groupId>
     <artifactId>covinoc-wolkvox-manager</artifactId>
-    <version>3.0.0</version>
+    <version>4.0.0</version>
     <name>Covinoc Wolkvox Manager</name>
     <description>Aplicación web para alertas de tiempos de agentes Wolkvox por operación</description>
 
@@ -20,6 +20,7 @@
         <quarkus.platform.version>3.39.4</quarkus.platform.version>
 
         <poi.version>5.3.0</poi.version>
+        <quinoa.version>2.9.3</quinoa.version>
         <compiler-plugin.version>3.13.0</compiler-plugin.version>
         <surefire-plugin.version>3.2.5</surefire-plugin.version>
     </properties>
@@ -49,6 +50,14 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
+        </dependency>
+
+        <!-- Página web en React + TypeScript (src/main/webui): Quinoa la compila con Node y la mete
+             en el mismo .jar. En modo desarrollo (mvn quarkus:dev) levanta Vite con recarga en vivo. -->
+        <dependency>
+            <groupId>io.quarkiverse.quinoa</groupId>
+            <artifactId>quarkus-quinoa</artifactId>
+            <version>${quinoa.version}</version>
         </dependency>
 
         <!-- Base de datos: H2 local, PostgreSQL en la nube, migraciones con Flyway -->

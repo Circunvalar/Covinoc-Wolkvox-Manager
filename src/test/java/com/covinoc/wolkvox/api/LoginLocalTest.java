@@ -66,8 +66,15 @@ class LoginLocalTest {
         given().redirects().follow(false).get("/").then().statusCode(302)
                 .header("Location", equalTo("/login.html"));
         given().get("/api/operaciones").then().statusCode(401);
-        given().get("/login.html").then().statusCode(200);
-        given().get("/js/login.js").then().statusCode(200);
+        // La página de inicio de sesión y sus archivos se abren sin sesión
+        String login = given().get("/login.html").then().statusCode(200).extract().asString();
+        java.util.regex.Matcher script = java.util.regex.Pattern.compile("src=\"(/assets/login-[^\"]+\\.js)\"").matcher(login);
+        org.junit.jupiter.api.Assertions.assertTrue(script.find(), "login.html debe cargar su script compilado: " + login);
+        given().get(script.group(1)).then().statusCode(200);
+        given().get("/tema-inicial.js").then().statusCode(200);
+        given().get("/img/icono.svg").then().statusCode(200);
+        // La página principal sí exige sesión
+        given().redirects().follow(false).get("/index.html").then().statusCode(302);
         given().get("/api/acceso/estado").then().statusCode(200)
                 .body("activo", equalTo(true)).body("maestroConfigurado", equalTo(true));
     }

@@ -18,3 +18,8 @@ target/
 
 # Archivos temporales de Excel / Office
 ~$*
+
+# Página web: librerías, compilación y Node que descarga Quinoa
+src/main/webui/node_modules/
+src/main/webui/dist/
+.quinoa/

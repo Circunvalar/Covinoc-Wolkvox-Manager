@@ -261,6 +261,11 @@ class ExportesTest {
         assertTrue(nombres.contains("1021-preview-Cobranza Norte-" + hoy() + ".xlsx"), nombres.toString());
         assertTrue(nombres.contains("1034-predictive-Recaudo_Sur-" + hoy() + ".xlsx"), nombres.toString());
         assertEquals(antes, temporalesDeExporte());
+
+        // El panel muestra cuántas campañas van exportadas hoy (la que falló no cuenta)
+        given().get("/api/operaciones/" + operacionId).then().statusCode(200)
+                .body("campanas.total", equalTo(3))
+                .body("campanas.exportadasHoy", equalTo(2));
     }
 
     @Test
