@@ -1,0 +1,12 @@
+{
+  "code": 200,
+  "error": null,
+  "msg": "Ok",
+  "data": [
+    {"agent_id": "1001", "agent_name": "Ana Gómez", "agent_status": "Break", "time_state_now": "00:22:41", "calls": 34, "inbound": 30, "outbound": 4, "internal": 0, "ready_time": "02:10:00", "inbound_time": "01:45:12", "acw_time": "00:12:03", "ring_time": "00:01:10", "login_time": "2026-10-19 07:58:12", "aht_time": "00:03:40"},
+    {"agent_id": "1002", "agent_name": "Luis Pérez", "agent_status": "Ready", "time_state_now": "00:00:35", "calls": 41, "inbound": 41, "outbound": 0, "internal": 0, "ready_time": "01:20:00", "inbound_time": "02:30:44", "acw_time": "00:41:10", "ring_time": "00:02:01", "login_time": "2026-10-19 08:01:40", "aht_time": "00:04:10"},
+    {"agent_id": "1003", "agent_name": "María Rojas", "agent_status": "Baño", "time_state_now": "00:07:15", "calls": 28, "inbound": 25, "outbound": 3, "internal": 0, "ready_time": "01:50:00", "inbound_time": "01:58:30", "acw_time": "00:09:45", "ring_time": "00:00:58", "login_time": "2026-10-19 08:00:05", "aht_time": "00:09:02"},
+    {"agent_id": "1004", "agent_name": "Carlos Díaz", "agent_status": "Almuerzo", "time_state_now": "00:45:00", "calls": 19, "inbound": 19, "outbound": 0, "internal": 0, "ready_time": "01:00:00", "inbound_time": "01:10:00", "acw_time": "00:05:00", "ring_time": "00:00:40", "login_time": "2026-10-19 08:03:22", "aht_time": "00:03:55"},
+    {"agent_id": "1005", "agent_name": "Sofía Torres", "agent_status": "Break", "time_state_now": "00:31:02", "calls": 22, "inbound": 20, "outbound": 2, "internal": 0, "ready_time": "01:35:00", "inbound_time": "01:22:10", "acw_time": "00:08:20", "ring_time": "00:00:50", "login_time": "2026-10-19 08:05:00", "aht_time": "00:03:30"}
+  ]
+}

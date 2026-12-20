@@ -1,0 +1,20 @@
+# Clave maestra con la que se cifran los tokens (NUNCA subirla)
+.env
+**/.env
+
+# Base de datos local (tiene los tokens cifrados, planta activa con datos personales e historial)
+datos/
+
+# Salidas del programa
+logs/
+
+# Compilación
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Archivos temporales de Excel / Office
+~$*

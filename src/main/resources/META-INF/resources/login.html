@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesión · Alertas Wolkvox</title>
+    <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+    <script src="js/tema.js"></script>
+    <link rel="stylesheet" href="css/estilos.css">
+    <script type="module" src="js/login.js"></script>
+</head>
+<body class="pagina-login">
+<main class="caja-login">
+    <div class="marca-login">
+        <img src="img/icono.svg" alt="" width="40" height="40">
+        <h1>Alertas Wolkvox</h1>
+    </div>
+    <form id="formulario" class="formulario" novalidate>
+        <div class="campo">
+            <label for="usuario">Usuario</label>
+            <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" required maxlength="60">
+        </div>
+        <div class="campo">
+            <label for="clave">Clave</label>
+            <input id="clave" name="clave" type="password" autocomplete="current-password" required maxlength="200">
+        </div>
+        <div id="mensaje" role="alert"></div>
+        <button id="entrar" type="submit" class="boton boton-primario">Entrar</button>
+    </form>
+    <p class="ayuda">Si no tienes usuario, pídeselo al administrador de la aplicación.</p>
+</main>
+</body>
+</html>

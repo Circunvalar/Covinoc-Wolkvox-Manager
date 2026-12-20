@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alertas Wolkvox</title>
+    <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+    <script src="js/tema.js"></script>
+    <link rel="stylesheet" href="css/estilos.css">
+    <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="barra">
+    <a class="marca" href="#/">
+        <img src="img/icono.svg" alt="" width="28" height="28">
+        <span>Alertas Wolkvox</span>
+    </a>
+    <nav class="barra-nav">
+        <a href="#/" id="nav-operaciones">Operaciones</a>
+        <a href="#/configuracion" id="nav-configuracion">Configuración</a>
+        <a href="#/nueva" class="boton boton-primario boton-chico">+ Nueva operación</a>
+        <span id="sesion" class="sesion"></span>
+    </nav>
+</header>
+<main id="contenido" class="contenido" tabindex="-1">
+    <p class="cargando">Cargando…</p>
+</main>
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<noscript>Esta aplicación necesita JavaScript activado.</noscript>
+</body>
+</html>
