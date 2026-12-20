@@ -27,7 +27,10 @@ function variablesTema(): Plugin {
 export default defineConfig({
   plugins: [react(), variablesTema()],
   build: {
-    outDir: 'dist',
+    // La página compilada se guarda en el repositorio y entra al .jar como archivos normales,
+    // así el equipo que compila el .jar no necesita Node (npm run build antes de cada commit).
+    outDir: resolve(import.meta.dirname, '../resources/META-INF/resources'),
+    emptyOutDir: true,
     // Nada en línea (ni imágenes en base64): todo sale como archivo por la CSP
     assetsInlineLimit: 0,
     rollupOptions: {
@@ -40,6 +43,11 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // npm run dev: la página la sirve Vite (recarga en vivo) y el resto va a Quarkus (mvn quarkus:dev)
+    proxy: {
+      '/api': 'http://localhost:8080',
+      '/q': 'http://localhost:8080',
+    },
   },
   test: {
     environment: 'jsdom',

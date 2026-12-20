@@ -19,7 +19,5 @@ target/
 # Archivos temporales de Excel / Office
 ~$*
 
-# Página web: librerías, compilación y Node que descarga Quinoa
+# Página web: librerías de npm (la página compilada SÍ se guarda, en META-INF/resources)
 src/main/webui/node_modules/
-src/main/webui/dist/
-.quinoa/

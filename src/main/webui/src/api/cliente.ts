@@ -42,7 +42,7 @@ async function pedir(metodo: string, ruta: string, cuerpo?: Cuerpo, archivo = fa
   if (respuesta.status === 401) {
     if (!recargando && puedeRecargar()) {
       recargando = true;
-      setTimeout(() => location.reload(), 1500);
+      setTimeout(() => location.replace('/login.html'), 1500);
       throw new ErrorApi('Tu sesión venció. Volviendo a iniciar sesión…', [], 401);
     }
     throw new ErrorApi('No tienes una sesión activa. Recarga la página para iniciar sesión.', [], 401);

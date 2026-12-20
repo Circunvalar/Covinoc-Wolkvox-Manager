@@ -13,9 +13,7 @@ Todo se maneja desde la página: no hay que tocar archivos ni saber programar.
 
 ## Cómo abrirla
 
-Requisitos: Java 21 y Maven. La primera compilación descarga sola una copia de Node.js en la carpeta
-`.quinoa/` del proyecto y las librerías de la página (necesita acceso a nodejs.org y al registro de
-npm, solo para compilar). El `.jar` resultante ya trae la página y no necesita Node para funcionar.
+Requisitos: Java 21 y Maven (no hace falta Node: la página ya viene compilada en el proyecto).
 
 1. Doble clic en **`ejecutar.bat`** (la primera vez compila la aplicación).
 2. Se abre sola en el navegador: **http://localhost:8080**
@@ -140,10 +138,9 @@ mvn package -Dquarkus.profile=nube
 ## Para desarrolladores
 
 ```
-mvn quarkus:dev     modo desarrollo: Java y página con recarga en caliente (Vite en el puerto 5173)
-mvn test            pruebas Java (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         pruebas Java + pruebas de la página (vitest) y genera
-                    target/covinoc-wolkvox-manager-4.0.0-runner.jar con la página incluida
+mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
+mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
+mvn package         genera target/covinoc-wolkvox-manager-4.0.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):
@@ -165,8 +162,23 @@ persistencia/   Entidades (H2 local / PostgreSQL nube); migraciones en resources
 config/, excel/, dominio/, error/, util/
 ```
 
-Página web: `src/main/webui/` — React 19 + TypeScript + Mantine, compilada con Vite e incluida en
-el `.jar` por la extensión Quinoa (no hay un servidor aparte).
+Página web: el código está en `src/main/webui/` (React 19 + TypeScript + Mantine, compilada con
+Vite). La versión compilada se guarda en `src/main/resources/META-INF/resources/` y entra al `.jar`
+como archivos normales, así que **el equipo que compila el `.jar` no necesita Node ni acceso a npm**.
+
+Para cambiar la página hace falta un equipo con Node 22 y acceso al registro de npm:
+
+```
+cd src/main/webui
+npm ci              instala las librerías (una vez)
+npm run dev         página en http://localhost:5173 con recarga en vivo; las llamadas a /api
+                    van a la aplicación en el puerto 8080 (mvn quarkus:dev en otra ventana)
+npm test            pruebas de la página (vitest)
+npm run build       revisa los tipos y deja la página compilada en META-INF/resources
+```
+
+**Siempre** ejecutar `npm test` y `npm run build` y subir los archivos de `META-INF/resources`
+junto con el cambio: si no, el `.jar` sigue saliendo con la página anterior.
 
 ```
 src/main.tsx, login.tsx     entradas de la página principal y del inicio de sesión
