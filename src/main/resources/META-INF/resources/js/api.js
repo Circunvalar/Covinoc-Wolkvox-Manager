@@ -12,8 +12,8 @@ export class ErrorApi extends Error {
     }
 }
 
-async function llamar(metodo, ruta, cuerpo) {
-    const opciones = { method: metodo, headers: { ...CABECERA_SEGURIDAD, Accept: 'application/json' } };
+async function llamar(metodo, ruta, cuerpo, archivo = false) {
+    const opciones = { method: metodo, headers: { ...CABECERA_SEGURIDAD, Accept: archivo ? '*/*' : 'application/json' } };
     if (cuerpo instanceof FormData) {
         opciones.body = cuerpo;
     } else if (cuerpo !== undefined) {
@@ -42,8 +42,26 @@ async function llamar(metodo, ruta, cuerpo) {
         try { datos = await respuesta.json(); } catch (e) { /* respuesta sin JSON */ }
         throw new ErrorApi(datos?.mensaje || `Error ${respuesta.status}`, datos?.errores || [], respuesta.status);
     }
+    if (archivo) return guardarArchivo(respuesta);
     if (respuesta.status === 204) return null;
     return respuesta.json();
+}
+
+/**
+ * Descarga en el equipo del usuario el archivo que devolvió el servidor (no se guarda en ningún
+ * otro lado) y devuelve su nombre y las cabeceras, para mostrar avisos (p. ej. exporte incompleto).
+ */
+async function guardarArchivo(respuesta) {
+    const nombreCodificado = respuesta.headers.get('X-Exporte-Archivo');
+    const nombre = nombreCodificado ? decodeURIComponent(nombreCodificado) : 'archivo';
+    const datos = await respuesta.blob();
+    const url = URL.createObjectURL(datos);
+    const enlace = Object.assign(document.createElement('a'), { href: url, download: nombre });
+    document.body.append(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { nombre, cabeceras: respuesta.headers };
 }
 
 /** Máximo una recarga automática cada 30 s, para no entrar en un ciclo si algo está mal configurado. */
@@ -62,6 +80,8 @@ export const api = {
     put: (ruta, cuerpo = {}) => llamar('PUT', ruta, cuerpo),
     eliminar: (ruta) => llamar('DELETE', ruta),
     subir: (ruta, formData) => llamar('POST', ruta, formData),
+    /** POST que devuelve un archivo y lo descarga (exportes). */
+    descargar: (ruta) => llamar('POST', ruta, undefined, true),
 };
 
 /** URL para descargar un archivo (las descargas son GET y no necesitan la cabecera). */

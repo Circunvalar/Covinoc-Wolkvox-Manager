@@ -63,6 +63,24 @@ y :45. Un reporte manual **no** mueve la programación (uno manual a las 3:02 no
   da un punto de partida.
 - La vista previa la arma el servidor con el mismo código del envío real: lo que ves es lo que llega.
 
+## Campañas y exportes
+
+En cada operación, la pestaña **Campañas y exportes**:
+
+- **Agregar campañas**: eligiéndolas de la lista que Wolkvox tiene para el token de la operación
+  (`information.php?api=campaigns`) o escribiendo su ID. Solo se guardan si Wolkvox las reconoce.
+  Quitar una campaña no cambia nada en Wolkvox.
+- **Exportar**: pide a Wolkvox todos los registros (`campaign.php?api=campaign_15`) y descarga un Excel
+  con el nombre `<ID campaña>-<tipo>-<nombre campaña>-<ddMMaaaa>.xlsx`
+  (ej. `1021-preview-Cobranza Norte-20122026.xlsx`; las predictivas llevan `predictive`).
+- **Exportar todas**: lo mismo para todas las campañas, una tras otra, en un `.zip`; si una falla se
+  entregan las demás y se muestra cuál falló y por qué.
+- Si Wolkvox informa un total distinto a los registros recibidos, o llega al tope de 60.000, avisa que
+  el exporte puede estar incompleto.
+- Muestra qué campañas ya se exportaron hoy (hora, usuario y registros). Cada exporte queda en
+  `logs/auditoria.log`. El archivo solo queda en el equipo de quien lo descarga: la aplicación no
+  guarda copia.
+
 ## Seguridad
 
 - **Tokens y enlaces de Teams cifrados** (AES-256-GCM) en la base de datos. La página nunca los

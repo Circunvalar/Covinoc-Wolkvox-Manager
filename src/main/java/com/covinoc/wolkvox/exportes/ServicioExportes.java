@@ -1,0 +1,210 @@
+package com.covinoc.wolkvox.exportes;
+
+import com.covinoc.wolkvox.campanas.ClienteCampanasWolkvox;
+import com.covinoc.wolkvox.campanas.ConexionOperacion;
+import com.covinoc.wolkvox.campanas.TipoCampana;
+import com.covinoc.wolkvox.error.EnCursoException;
+import com.covinoc.wolkvox.error.FuenteDatosException;
+import com.covinoc.wolkvox.error.NoEncontradoException;
+import com.covinoc.wolkvox.persistencia.Campana;
+import com.covinoc.wolkvox.persistencia.ExporteCampana;
+import com.covinoc.wolkvox.seguridad.Auditoria;
+import com.covinoc.wolkvox.util.Textos;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Exportes de campañas: pide a Wolkvox todos los registros (campaign_15), los convierte a Excel
+ * con el nombre estándar y los entrega al navegador. La aplicación no guarda copia del archivo:
+ * los temporales se borran al terminar de enviarlo (RNF-09, RF-EXP-16).
+ */
+@ApplicationScoped
+public class ServicioExportes {
+
+    private static final Logger LOG = Logger.getLogger(ServicioExportes.class);
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("ddMMyyyy");
+
+    /** Archivo listo para enviar; {@link #archivo()} es temporal y se borra al enviarlo. */
+    public record ArchivoExporte(Path archivo, String nombre, ResumenExporte resumen) {
+    }
+
+    /** Resultado de una campaña dentro de "Exportar todas". */
+    public record ResultadoCampana(String campaignId, String nombreCampana, String archivo, Integer registros,
+                                   Integer totalWolkvox, String resultado, String mensaje) {
+    }
+
+    public record ArchivoTodas(Path archivo, String nombre, List<ResultadoCampana> resultados) {
+    }
+
+    private final Set<String> enCurso = ConcurrentHashMap.newKeySet();
+
+    @Inject
+    ClienteCampanasWolkvox wolkvox;
+
+    @Inject
+    ConexionOperacion conexiones;
+
+    @Inject
+    Auditoria auditoria;
+
+    @Inject
+    Clock reloj;
+
+    public ArchivoExporte exportar(long operacionId, long campanaId) throws FuenteDatosException, InterruptedException, IOException {
+        ConexionOperacion.Datos op = conexiones.de(operacionId);
+        Campana campana = campana(operacionId, campanaId);
+        String clave = operacionId + ":" + campanaId;
+        if (!enCurso.add(clave)) {
+            throw new EnCursoException("Ya se está generando el exporte de la campaña " + campana.campaignId + ". Espera a que termine.");
+        }
+        try {
+            return generar(op, campana, auditoria.usuario());
+        } finally {
+            enCurso.remove(clave);
+        }
+    }
+
+    /** Exporta una tras otra todas las campañas de la operación y las entrega en un .zip. */
+    public ArchivoTodas exportarTodas(long operacionId) throws FuenteDatosException, InterruptedException, IOException {
+        ConexionOperacion.Datos op = conexiones.de(operacionId);
+        List<Campana> campanas = QuarkusTransaction.joiningExisting().call(() -> Campana.deOperacion(operacionId));
+        if (campanas.isEmpty()) {
+            throw new NoEncontradoException("Esta operación no tiene campañas registradas. Agrega una antes de exportar.");
+        }
+        String clave = operacionId + ":todas";
+        if (!enCurso.add(clave)) {
+            throw new EnCursoException("Ya se están exportando todas las campañas de esta operación. Espera a que termine.");
+        }
+        String usuario = auditoria.usuario();
+        Path zip = Files.createTempFile("exportes-", ".zip");
+        List<ResultadoCampana> resultados = new ArrayList<>();
+        int correctos = 0;
+        try (ZipOutputStream salida = new ZipOutputStream(Files.newOutputStream(zip))) {
+            for (Campana c : campanas) {
+                String claveCampana = operacionId + ":" + c.id;
+                if (!enCurso.add(claveCampana)) {
+                    resultados.add(new ResultadoCampana(c.campaignId, c.nombre, null, null, null, "ERROR",
+                            "Ya se estaba generando su exporte por separado; no se incluyó."));
+                    continue;
+                }
+                try {
+                    ArchivoExporte a = generar(op, c, usuario);
+                    try {
+                        salida.putNextEntry(new ZipEntry(a.nombre()));
+                        Files.copy(a.archivo(), salida);
+                        salida.closeEntry();
+                    } finally {
+                        Files.deleteIfExists(a.archivo());
+                    }
+                    correctos++;
+                    resultados.add(new ResultadoCampana(c.campaignId, c.nombre, a.nombre(), a.resumen().registros(),
+                            a.resumen().totalWolkvox(), resultado(a.resumen()).name(), null));
+                } catch (FuenteDatosException e) {
+                    resultados.add(new ResultadoCampana(c.campaignId, c.nombre, null, null, null, "ERROR", e.getMessage()));
+                } finally {
+                    enCurso.remove(claveCampana);
+                }
+            }
+        } catch (IOException | RuntimeException | InterruptedException e) {
+            Files.deleteIfExists(zip);
+            throw e;
+        } finally {
+            enCurso.remove(clave);
+        }
+        if (correctos == 0) {
+            Files.deleteIfExists(zip);
+            throw new FuenteDatosException("No se pudo exportar ninguna campaña. " + resultados.stream()
+                    .map(r -> r.campaignId() + ": " + r.mensaje()).reduce((a, b) -> a + " · " + b).orElse(""));
+        }
+        String nombreZip = "Exportes-" + Textos.recortar(op.nombre(), 80).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_")
+                + "-" + FECHA.format(LocalDate.now(reloj)) + ".zip";
+        auditoria.registrar("exportar-todas", "operacion=" + operacionId + " correctas=" + correctos + " de=" + campanas.size());
+        return new ArchivoTodas(zip, nombreZip, resultados);
+    }
+
+    /** Envía el archivo temporal y lo borra, aunque el envío falle. */
+    public static void enviarYBorrar(Path archivo, OutputStream salida) throws IOException {
+        try {
+            Files.copy(archivo, salida);
+        } finally {
+            Files.deleteIfExists(archivo);
+        }
+    }
+
+    private ArchivoExporte generar(ConexionOperacion.Datos op, Campana c, String usuario)
+            throws FuenteDatosException, InterruptedException, IOException {
+        String nombre = NombreExporte.generar(c.campaignId, TipoCampana.desde(c.tipoWolkvox), c.nombre, LocalDate.now(reloj));
+        Path json = Files.createTempFile("wolkvox-exporte-", ".json");
+        Path xlsx = null;
+        try {
+            wolkvox.descargarExporte(op.servidor(), op.token(), c.campaignId, json);
+            xlsx = Files.createTempFile("exporte-", ".xlsx");
+            ResumenExporte resumen = ConversionExporte.convertir(json, xlsx);
+            registrar(op.id(), c, nombre, usuario, resumen, resultado(resumen), resumen.posiblementeIncompleto()
+                    ? "Wolkvox informó " + (resumen.totalWolkvox() == null ? "un total desconocido" : resumen.totalWolkvox() + " registros")
+                    + " y llegaron " + resumen.registros() + "." : null);
+            LOG.infof("Exporte de la campaña %s (%s): %d registros", c.campaignId, nombre, resumen.registros());
+            return new ArchivoExporte(xlsx, nombre, resumen);
+        } catch (FuenteDatosException | IOException | RuntimeException e) {
+            if (xlsx != null) {
+                Files.deleteIfExists(xlsx);
+            }
+            registrar(op.id(), c, nombre, usuario, null, ExporteCampana.Resultado.ERROR, Textos.recortar(e.getMessage(), 900));
+            throw e;
+        } finally {
+            Files.deleteIfExists(json);
+        }
+    }
+
+    private static ExporteCampana.Resultado resultado(ResumenExporte r) {
+        return r.posiblementeIncompleto() ? ExporteCampana.Resultado.INCOMPLETO : ExporteCampana.Resultado.COMPLETO;
+    }
+
+    private void registrar(long operacionId, Campana c, String archivo, String usuario, ResumenExporte resumen,
+                           ExporteCampana.Resultado resultado, String mensaje) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            ExporteCampana e = new ExporteCampana();
+            e.operacionId = operacionId;
+            e.campanaId = c.id;
+            e.campaignId = c.campaignId;
+            e.nombreCampana = c.nombre;
+            e.archivo = archivo;
+            e.usuario = usuario;
+            e.fechaHora = LocalDateTime.now(reloj);
+            e.registros = resumen == null ? null : resumen.registros();
+            e.totalWolkvox = resumen == null ? null : resumen.totalWolkvox();
+            e.resultado = resultado;
+            e.mensaje = mensaje;
+            e.persist();
+        });
+        auditoria.registrar("exportar-campana", "operacion=" + operacionId + " campana=" + c.campaignId + " resultado=" + resultado
+                + (resumen == null ? "" : " registros=" + resumen.registros() + " total_wolkvox=" + resumen.totalWolkvox()));
+    }
+
+    private static Campana campana(long operacionId, long campanaId) {
+        return QuarkusTransaction.joiningExisting().call(() -> {
+            Campana c = Campana.findById(campanaId);
+            if (c == null || c.operacionId != operacionId) {
+                throw new NoEncontradoException("La campaña ya no está registrada en esta operación.");
+            }
+            return c;
+        });
+    }
+}

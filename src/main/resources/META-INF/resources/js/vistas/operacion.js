@@ -8,9 +8,11 @@ import { vistaSkills } from './skills.js';
 import { vistaPerfiles } from './perfiles.js';
 import { vistaTarjeta } from './tarjeta.js';
 import { vistaReportes } from './reportes.js';
+import { vistaExportes } from './exportes.js';
 
 const PESTANAS = [
     ['general', 'General', vistaGeneral],
+    ['exportes', 'Campañas y exportes', vistaExportes],
     ['planta', 'Planta activa', vistaPlanta],
     ['skills', 'Skills', vistaSkills],
     ['reglas', 'Reglas (alertas)', vistaReglas],

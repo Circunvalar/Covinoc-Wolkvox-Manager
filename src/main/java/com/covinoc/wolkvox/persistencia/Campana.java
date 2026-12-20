@@ -1,0 +1,55 @@
+package com.covinoc.wolkvox.persistencia;
+
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Campaña de Wolkvox registrada en una operación (agregada desde la lista de Wolkvox o por su ID). */
+@Entity
+@Table(name = "campana")
+public class Campana extends PanacheEntityBase {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Long id;
+
+    @Column(name = "operacion_id")
+    public Long operacionId;
+
+    /** ID de la campaña en Wolkvox. */
+    @Column(name = "campaign_id")
+    public String campaignId;
+
+    public String nombre;
+
+    /** type_campaign tal como lo entrega Wolkvox. */
+    @Column(name = "tipo_wolkvox")
+    public String tipoWolkvox;
+
+    @Column(name = "skill_id")
+    public String skillId;
+
+    @Column(name = "consultada_en")
+    public LocalDateTime consultadaEn;
+
+    @Column(name = "agregada_por")
+    public String agregadaPor;
+
+    @Column(name = "agregada_en")
+    public LocalDateTime agregadaEn;
+
+    public static List<Campana> deOperacion(long operacionId) {
+        return list("operacionId = ?1 order by nombre, campaignId", operacionId);
+    }
+
+    public static Campana buscar(long operacionId, String campaignId) {
+        return find("operacionId = ?1 and campaignId = ?2", operacionId, campaignId).firstResult();
+    }
+}

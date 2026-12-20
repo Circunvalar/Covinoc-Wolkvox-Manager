@@ -382,3 +382,5 @@ section + section > .division-titulo { margin-top: 28px; }
 .cifras dd { margin: 2px 0 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cifras dd.cifra-texto { font-size: 1rem; padding-top: 6px; }
 .reporte-division h3 { margin-top: 0; }
+.detalle { color: var(--texto-suave); font-size: .85rem; }
+.campo-id { max-width: 160px; }

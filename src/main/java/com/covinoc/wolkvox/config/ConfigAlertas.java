@@ -111,6 +111,10 @@ public interface ConfigAlertas {
         @WithDefault("60")
         int timeoutSegundos();
 
+        /** Dirección base de la API v2 de Wolkvox ({servidor}); de aquí salen campañas y exportes. */
+        @WithDefault("https://wv{servidor}.wolkvox.com/api/v2/")
+        String urlApi();
+
         @WithDefault("time_state_now")
         String campoTiempoEstado();
 

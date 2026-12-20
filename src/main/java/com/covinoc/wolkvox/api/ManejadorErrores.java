@@ -36,6 +36,11 @@ public class ManejadorErrores {
         return respuesta(Response.Status.NOT_FOUND, e.getMessage(), List.of());
     }
 
+    @ServerExceptionMapper
+    public RestResponse<Map<String, Object>> enCurso(com.covinoc.wolkvox.error.EnCursoException e) {
+        return respuesta(Response.Status.CONFLICT, e.getMessage(), List.of());
+    }
+
     /** Errores conocidos del negocio (Excel inválido, planta activa sin columnas...). */
     @ServerExceptionMapper
     public RestResponse<Map<String, Object>> negocio(AlertasException e) {
