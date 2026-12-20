@@ -1,6 +1,6 @@
 flowchart LR
     U(["👤 Usuario de Workforce"])
-    A(["👤 Administrador"])
+    A(["👤 Administrador<br/>(usuario maestro .env)"])
     P(["⏱ Programador de reportes"])
     subgraph SIS["Covinoc Wolkvox Manager"]
         direction TB
@@ -15,7 +15,9 @@ flowchart LR
         subgraph ALE["Apartado Alertas a Teams"]
             CU07("CU-07 Configurar alertas")
             CU08("CU-08 Generar reporte de alertas")
-            CU09("CU-09 Consultar alertas e historial")
+            CU09("CU-09 Consultar y exportar alertas")
+            CU13("CU-13 Registrar excepción del día")
+            CU14("CU-14 Alertar desconexiones")
         end
         subgraph EXP["Apartado Exportes"]
             CU10("CU-10 Exportar una campaña")
@@ -23,9 +25,9 @@ flowchart LR
         end
         CU12("CU-12 Administrar usuarios")
     end
-    U --- CU01 & CU02 & CU04 & CU05 & CU06 & CU07 & CU08 & CU09 & CU10 & CU11
+    U --- CU01 & CU02 & CU04 & CU05 & CU06 & CU07 & CU08 & CU09 & CU13 & CU10 & CU11
     A --- CU12
-    A -. hereda .-> U
-    P --- CU08
+    P --- CU08 & CU14
     CU02 -. incluye .-> CU03
     CU11 -. incluye .-> CU10
+    CU08 -. incluye .-> CU14

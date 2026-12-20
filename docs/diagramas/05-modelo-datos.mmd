@@ -6,6 +6,8 @@ erDiagram
     OPERACION ||--o{ REGLA : define
     CAMPANA ||--o{ EXPORTE : registra
     USUARIO ||--o{ EXPORTE : solicita
+    OPERACION ||--o{ EXCEPCION : "permite"
+    OPERACION ||--o{ DESCONEXION : "registra"
     OPERACION {
         long id PK
         string nombre UK
@@ -52,6 +54,27 @@ erDiagram
         int total_wolkvox
         string archivo
         enum resultado "COMPLETO | INCOMPLETO | ERROR"
+    }
+    EXCEPCION {
+        long id PK
+        long operacion_id FK
+        string agente
+        enum tipo "AMPLIAR_LIMITE | EXCLUIR_REGLA | EXCLUIR_ALERTAS | EXCLUIR_DESCONEXION"
+        long regla_id "opcional"
+        long nuevo_limite_segundos
+        datetime vigente_desde
+        datetime vigente_hasta
+        string motivo
+        string creada_por
+    }
+    DESCONEXION {
+        long id PK
+        long operacion_id FK
+        string agente
+        string coordinador
+        datetime detectada_en
+        datetime reconectado_en
+        long duracion_segundos
     }
     USUARIO {
         string usuario PK

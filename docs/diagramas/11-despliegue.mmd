@@ -1,16 +1,20 @@
 flowchart LR
-    subgraph LAN["Red de la empresa"]
-        N["Navegadores del área de Workforce"]
-        subgraph SV["Servidor de la empresa  [POR CONFIRMAR: SO]"]
-            PX["Proxy HTTPS"]
-            J["covinoc-wolkvox-manager-runner.jar<br/>Java 21 · perfil nube"]
-            PG[("PostgreSQL")]
-        end
-        BA[("Base analítica")]
+    subgraph PC["Entorno de pruebas: equipo del responsable (esta fase)"]
+        N["Navegador<br/>(localhost)"]
+        J["covinoc-wolkvox-manager-runner.jar<br/>Java 21"]
+        H[("Base interna H2<br/>archivo datos/")]
+        EN["Archivo .env<br/>clave maestra · usuario maestro"]
+        DL["Carpeta de descargas<br/>(exportes)"]
     end
-    N -->|"HTTPS"| PX --> J
-    J --> PG
-    J --> BA
+    BA[("Base analítica de la empresa<br/>solo lectura")]
+    N -->|"HTTP"| J
+    J --> H
+    J --> EN
+    N --> DL
+    J -->|"JDBC solo lectura"| BA
     J -->|"Internet HTTPS"| W["wv{servidor}.wolkvox.com"]
     J -->|"Internet HTTPS"| T["Teams / Power Automate"]
-    J -->|"OIDC"| E["login.microsoftonline.com"]
+    F["A futuro (despliegue): servidor de la empresa,<br/>HTTPS, Entra ID, PostgreSQL, carpeta compartida"]
+    PC -.-> F
+    classDef fut fill:#f3f3f3,stroke:#999,stroke-dasharray: 5 5,color:#555
+    class F fut

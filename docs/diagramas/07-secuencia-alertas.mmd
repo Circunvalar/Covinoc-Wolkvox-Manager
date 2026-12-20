@@ -14,6 +14,8 @@ sequenceDiagram
     W-->>A: Agentes con estado y tiempos
     A->>B: Planta activa de la división (vehículo, estado ACTIVO)
     A->>A: Cruzar agente → coordinador → skills
-    A->>A: Filtrar por skills elegidas y evaluar reglas
-    A->>T: Tarjeta Adaptive Card (etiqueta al coordinador)
-    A->>D: Guardar reporte + sumar al acumulado del día
+    A->>D: Excepciones vigentes y agentes conectados antes hoy
+    A->>A: Filtrar por skills y evaluar reglas aplicando excepciones
+    A->>A: Detectar desconexiones (antes conectado, ahora no, sin excepción)
+    A->>T: Tarjeta: excesos por coordinador + desconexiones (con mención)
+    A->>D: Guardar reporte, desconexiones y acumulado del día

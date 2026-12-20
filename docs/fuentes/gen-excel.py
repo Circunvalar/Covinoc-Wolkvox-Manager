@@ -71,7 +71,7 @@ wb.remove(wb.active)
 ws = wb.create_sheet('Portada')
 ws['A1'] = P['nombre']; ws['A1'].font = Font(name=F, size=16, bold=True, color=AZUL)
 ws['A2'] = 'Requisitos, historias, casos de prueba y matriz de trazabilidad'; ws['A2'].font = Font(name=F, size=12, color='595959')
-datos = [('Área', P['area']), ('Responsable', P['responsable']), ('Cargo', P['cargo']), ('Versión', P['version']), ('Fecha', P['fecha']), ('Estado', P['estado'])]
+datos = [('Área', P['area']), ('Responsable', P['responsable']), ('Cargo', P['cargo']), ('Versión', P['version']), ('Fecha', P['fecha']), ('Estado', P['estado']), ('Líder del área', P['lider'] + ' — ' + P['cargoLider'])]
 for i, (k, v) in enumerate(datos, 4):
     ws.cell(i, 1, k).font = negrita; ws.cell(i, 2, v).font = fuente
 r = 4 + len(datos) + 1
@@ -85,7 +85,7 @@ hojas = [
     ('Trazabilidad', 'Requisito → casos de uso → historias → casos de prueba, y cobertura.'),
     ('Matriz req-prueba', 'Matriz de requisitos contra casos de prueba (X = la prueba verifica el requisito).'),
     ('Riesgos', 'Riesgos del proyecto y su mitigación.'),
-    ('Pendientes', 'Decisiones pendientes de confirmar.'),
+    ('Pendientes', 'Decisiones: respuestas recibidas y preguntas abiertas.'),
 ]
 for i, (k, v) in enumerate(hojas, r + 1):
     ws.cell(i, 1, k).font = negrita; ws.cell(i, 2, v).font = fuente
@@ -173,7 +173,7 @@ wsT.conditional_formatting.add(rngC, CellIsRule(operator='equal', formula=['"No"
 
 # ---------------- Riesgos / Pendientes
 hoja(wb, 'Riesgos', ['ID', 'Riesgo', 'Impacto', 'Probabilidad', 'Mitigación'], D['RIESGOS'], [8, 55, 10, 13, 60])
-hoja(wb, 'Pendientes', ['#', 'Pregunta', 'Afecta a', 'Respuesta', 'Fecha'], [p + ['', ''] for p in D['PENDIENTES']], [6, 75, 25, 40, 12], entrada={4, 5})
+hoja(wb, 'Pendientes', ['#', 'Pregunta', 'Afecta a', 'Respuesta', 'Estado', 'Fecha'], [p + ['20/12/2026' if p[3] else ''] for p in D['PENDIENTES']], [6, 60, 25, 70, 14, 12], entrada={4, 5, 6})
 
 # ---------------- Resumen (fórmulas)
 ws = wb.create_sheet('Resumen', 1)
@@ -217,7 +217,8 @@ f = bloque(f, 'Otros', [
     ('Casos de uso', f"=COUNTA('Casos de uso'!$A$2:$A$200)"),
     ('Historias de usuario', '=COUNTA(Historias!$A$2:$A$200)'),
     ('Riesgos', '=COUNTA(Riesgos!$A$2:$A$200)'),
-    ('Decisiones pendientes', '=COUNTA(Pendientes!$A$2:$A$200)'),
+    ('Decisiones registradas', '=COUNTA(Pendientes!$A$2:$A$200)'),
+    ('Decisiones abiertas', '=COUNTIF(Pendientes!$E$2:$E$200,"Abierto")'),
 ])
 ws.column_dimensions['A'].width = 40; ws.column_dimensions['B'].width = 14
 
