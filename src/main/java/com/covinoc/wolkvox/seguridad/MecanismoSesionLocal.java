@@ -20,8 +20,7 @@ import java.util.Set;
  * Inicio de sesión local: lee la cookie de sesión en cada petición. Si no hay sesión, la página
  * se redirige a /login.html y las llamadas a /api reciben 401.
  * <p>
- * Solo actúa si {@code alertas.seguridad.login-local} está activo y no se usa el inicio de
- * sesión de Microsoft.
+ * Solo actúa si {@code alertas.seguridad.login-local} está activo.
  */
 @ApplicationScoped
 public class MecanismoSesionLocal implements HttpAuthenticationMechanism {

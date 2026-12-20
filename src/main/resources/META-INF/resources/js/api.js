@@ -1,5 +1,5 @@
-// Llamadas al servidor. Todas llevan la cabecera de seguridad: protege contra CSRF y le indica
-// al inicio de sesión que es una llamada de la página (si la sesión venció responde 499).
+// Llamadas al servidor. Todas llevan la cabecera de seguridad que protege contra CSRF.
+// Si la sesión venció (401), la página vuelve al inicio de sesión.
 
 const CABECERA_SEGURIDAD = { 'X-Requested-With': 'XMLHttpRequest' };
 let recargando = false;
@@ -26,7 +26,7 @@ async function llamar(metodo, ruta, cuerpo) {
     } catch (e) {
         throw new ErrorApi('No se pudo conectar con la aplicación. ¿Está abierta?');
     }
-    if (respuesta.status === 499 || respuesta.status === 401) {
+    if (respuesta.status === 401) {
         if (!recargando && puedeRecargar()) {
             recargando = true;
             document.getElementById('avisos')?.append(Object.assign(document.createElement('div'), {

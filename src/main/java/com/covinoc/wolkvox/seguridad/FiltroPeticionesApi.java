@@ -13,10 +13,6 @@ import java.util.Set;
  * Las peticiones que cambian datos deben traer la cabecera {@value #CABECERA}: {@value #VALOR}.
  * Un sitio web ajeno no puede agregar cabeceras propias sin permiso (CORS), así que esto evita
  * que otra página abierta en el navegador use la sesión del usuario para hacer cambios (CSRF).
- * <p>
- * Se usa el valor estándar "XMLHttpRequest" porque además le indica al inicio de sesión (OIDC)
- * que es una llamada de la página: si la sesión venció responde 499 en vez de redirigir a
- * Microsoft, y la página recarga para volver a iniciar sesión.
  */
 public class FiltroPeticionesApi {
 

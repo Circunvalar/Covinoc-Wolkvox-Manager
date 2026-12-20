@@ -79,52 +79,21 @@ y :45. Un reporte manual **no** mueve la programación (uno manual a las 3:02 no
 - Varios servidores a la vez (nube): cada turno automático se reserva en la base de datos, así un
   reporte nunca se hace dos veces.
 
-- **Inicio de sesión local** (por defecto): usuario maestro en el `.env`, usuarios en
+- **Inicio de sesión local** (siempre activo): usuario maestro en el `.env`, usuarios en
   `datos/usuarios.json` con clave PBKDF2-SHA256 (210.000 iteraciones). La sesión va en una cookie
   cifrada (AES-GCM), `HttpOnly` y `SameSite=Strict`, que vence a las 10 horas y deja de servir si
   el usuario cambia de clave o lo desactivan. Tras 5 intentos fallidos el usuario se bloquea 10 minutos.
-- **Inicio de sesión con las cuentas de Microsoft de la empresa** (Entra ID, OpenID Connect). En la
-  nube es obligatorio: sin sesión no se puede abrir ni la página ni la API (solo `/q/health`).
-  La sesión va en una cookie cifrada, `HttpOnly` y `SameSite=Lax`.
 - **Logs**: `logs/covinoc-wolkvox-manager.log` (todo, rotación diaria), `logs/errores.log` (solo avisos y
   errores) y `logs/auditoria.log`. Las líneas de un reporte llevan el nombre de la operación.
 - **Auditoría**: cada cambio (inicios de sesión, usuarios, operaciones, reglas, planta activa,
   skills, perfiles, tarjeta, reportes manuales, pruebas de Teams) queda en `logs/auditoria.log` con el correo de quien lo hizo (categoría `auditoria`),
   y la página muestra quién hizo el último cambio y quién pidió cada reporte.
 
-## Inicio de sesión con Microsoft (Entra ID)
+## Inicio de sesión con Microsoft (a futuro)
 
-En local está apagado (solo se abre desde tu equipo). En la nube (`-Dquarkus.profile=nube`) está
-encendido siempre y la aplicación **no arranca** si faltan sus datos.
-
-### 1. Registrar la aplicación en Entra ID (una sola vez, lo hace un administrador)
-
-1. [Portal de Azure](https://portal.azure.com) > **Microsoft Entra ID** > **Registros de aplicaciones** > **Nuevo registro**.
-   - Nombre: `Covinoc Wolkvox Manager`.
-   - Tipos de cuenta: **Solo cuentas de este directorio organizativo** (un solo inquilino).
-   - URI de redirección: plataforma **Web**, `https://TU-DOMINIO/autenticacion`
-     (para probar en local agrega también `http://localhost:8080/autenticacion`).
-2. En **Información general** copia el **Id. de aplicación (cliente)** → `OIDC_CLIENT_ID`
-   y el **Id. de directorio (inquilino)** → `OIDC_TENANT_ID`.
-3. **Certificados y secretos** > **Nuevo secreto de cliente** → copia el **Valor** → `OIDC_CLIENT_SECRET`
-   (guárdalo en el gestor de secretos de la nube; vence según la fecha que elijas).
-4. **Permisos de API**: deja los delegados `openid`, `profile`, `email` y `offline_access` (Microsoft Graph).
-5. Para que solo entren ciertas personas: **Aplicaciones empresariales** > `Covinoc Wolkvox Manager` >
-   **Propiedades** > **¿Asignación requerida?** = **Sí**, y en **Usuarios y grupos** agrega a los
-   coordinadores/supervisores (o un grupo).
-
-### 2. Configurar la aplicación
-
-| Variable | Valor |
-|---|---|
-| `OIDC_TENANT_ID` | Id. de directorio (inquilino) |
-| `OIDC_CLIENT_ID` | Id. de aplicación (cliente) |
-| `OIDC_CLIENT_SECRET` | Valor del secreto de cliente |
-| `ALERTAS_SEGURIDAD_LOGIN` | Solo en local, para probarlo: `true` (en la nube ya está activo) |
-
-Al abrir la página te lleva al inicio de sesión de Microsoft; después vuelves a la aplicación y
-arriba a la derecha aparece tu nombre y **Cerrar sesión**. Si la sesión vence mientras usas la
-página, avisa y te lleva a iniciar sesión otra vez.
+Por ahora solo existe el inicio de sesión local. El acceso con las cuentas de Microsoft de la
+empresa (Entra ID) está planeado para cuando la aplicación esté consolidada y desplegada; ver la
+documentación del proyecto en `docs/`.
 
 ## Despliegue en la nube
 
@@ -138,13 +107,12 @@ mvn package -Dquarkus.profile=nube
 |---|---|
 | `DB_URL`, `DB_USUARIO`, `DB_CLAVE` | Base de datos PostgreSQL (ej. `jdbc:postgresql://host:5432/alertas`) |
 | `ALERTAS_CLAVE_MAESTRA` | Clave AES-256 en base64. Obligatoria en la nube. Debe ser la misma que la del `.env` local si se migran datos. |
-| `OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Inicio de sesión con Entra ID (ver arriba). Obligatorias en la nube. |
+| `ALERTAS_ADMIN_USUARIO`, `ALERTAS_ADMIN_CLAVE` | Usuario maestro del inicio de sesión local |
 | `HTTP_HOST=0.0.0.0` | Para aceptar conexiones del balanceador |
 | `ALERTAS_ZONA_HORARIA` | Por defecto `America/Bogota` |
 
 - Pon la aplicación detrás de **HTTPS** (lo da el servicio de la nube o un proxy). En el perfil
-  `nube` ya se leen las cabeceras `X-Forwarded-*` del proxy y las redirecciones de inicio de sesión
-  usan siempre `https`.
+  `nube` ya se leen las cabeceras `X-Forwarded-*` del proxy.
 - Salud para el balanceador (no exige sesión): `/q/health`.
 
 ---

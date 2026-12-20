@@ -80,13 +80,9 @@ public interface ConfigAlertas {
     }
 
     interface Seguridad {
-        /** Inicio de sesión con Entra ID: apagado en local, obligatorio en la nube. */
-        @WithDefault("false")
-        boolean login();
-
         /**
          * Inicio de sesión propio: usuario maestro del .env y usuarios guardados en un archivo
-         * (sin motor de base de datos). No se usa si está activo el de Entra ID.
+         * (sin motor de base de datos).
          */
         @WithDefault("true")
         boolean loginLocal();

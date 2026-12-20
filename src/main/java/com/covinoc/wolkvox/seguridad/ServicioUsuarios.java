@@ -88,9 +88,9 @@ public class ServicioUsuarios {
                 repositorio.archivo().toAbsolutePath());
     }
 
-    /** Inicio de sesión propio activo (y no el de Microsoft). */
+    /** Inicio de sesión propio activo. */
     public boolean activo() {
-        return config.seguridad().loginLocal() && !config.seguridad().login();
+        return config.seguridad().loginLocal();
     }
 
     public boolean maestroConfigurado() {
