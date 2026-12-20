@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant P as Página (Operación)
+    participant S as Servicio de campañas
+    participant C as Cliente Wolkvox
+    participant W as Wolkvox API
+    participant D as Base de datos
+    alt Elegir de la lista
+        U->>P: "+ Agregar campaña"
+        P->>S: GET /api/operaciones/7/campanas/wolkvox
+        S->>C: information.php?api=campaigns
+        C->>W: GET
+        W-->>S: [campaign_id, campaign_name, type_campaign, skill_id…]
+        S-->>P: Lista sin las ya registradas
+        U->>P: Elige una
+    else Escribir el ID
+        U->>P: Escribe 1021 y pulsa "Consultar"
+        P->>S: GET /api/operaciones/7/campanas/wolkvox/1021
+        S->>C: information.php?api=campaigns&campaign=1021
+        C->>W: GET
+        W-->>P: Nombre y tipo (o "no existe")
+        U->>P: Confirma
+    end
+    P->>S: POST /api/operaciones/7/campanas {campaign_id}
+    S->>D: Guardar (si no está repetida) + auditoría
+    S-->>P: Campaña registrada

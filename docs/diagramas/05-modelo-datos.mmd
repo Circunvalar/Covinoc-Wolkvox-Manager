@@ -1,0 +1,60 @@
+erDiagram
+    direction LR
+    DIVISION ||--o{ OPERACION : agrupa
+    OPERACION ||--o{ CAMPANA : contiene
+    OPERACION ||--o| CONFIG_ALERTAS : "tiene (0..1)"
+    OPERACION ||--o{ REGLA : define
+    CAMPANA ||--o{ EXPORTE : registra
+    USUARIO ||--o{ EXPORTE : solicita
+    OPERACION {
+        long id PK
+        string nombre UK
+        enum division "ASSET | ACTIVITY | SEP"
+        string servidor_wolkvox
+        string token_cifrado
+        string vehiculo
+        string actualizada_por
+    }
+    CAMPANA {
+        long id PK
+        long operacion_id FK
+        string campaign_id "ID en Wolkvox"
+        string nombre
+        string tipo "preview | predictive"
+        string skill_id
+        datetime consultada_en
+        string agregada_por
+    }
+    CONFIG_ALERTAS {
+        long operacion_id PK
+        boolean activa
+        int periodicidad_minutos
+        string webhook_cifrado
+        boolean enviar_teams
+        enum origen_planta "BASE_DATOS | ARCHIVO"
+        text plantilla_tarjeta
+        int perfil_activo
+    }
+    REGLA {
+        long id PK
+        long operacion_id FK
+        enum tipo "ESTADO | METRICA"
+        string nombre
+        long limite_segundos
+        boolean activa
+    }
+    EXPORTE {
+        long id PK
+        long campana_id FK
+        string usuario
+        datetime fecha_hora
+        int registros_recibidos
+        int total_wolkvox
+        string archivo
+        enum resultado "COMPLETO | INCOMPLETO | ERROR"
+    }
+    USUARIO {
+        string usuario PK
+        enum rol "ADMIN | OPERADOR"
+        boolean activo
+    }

@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> Pendiente: campaña sin exporte hoy
+    Pendiente --> Exportando: usuario pulsa Exportar
+    Exportando --> Completo: registros = total
+    Exportando --> PorConfirmar: registros ≠ total o tope 60.000
+    PorConfirmar --> Incompleto: usuario descarga igual
+    PorConfirmar --> Pendiente: usuario cancela
+    Exportando --> Error: Wolkvox falla
+    Error --> Exportando: reintentar
+    Completo --> Exportando: volver a exportar (p. ej. campaña reactivada)
+    Incompleto --> Exportando: volver a exportar
+    Completo --> [*]

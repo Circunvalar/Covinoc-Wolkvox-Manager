@@ -1,0 +1,11 @@
+flowchart TB
+    L["Inicio de sesión"] --> P["Panel de operaciones<br/>(agrupadas por división)"]
+    P --> N["Nueva / editar operación<br/>nombre · división · servidor · token · probar conexión"]
+    P --> O["Operación<br/>campañas registradas + apartados"]
+    O --> AC["Agregar campaña<br/>de la lista o por ID"]
+    O --> AL["Alertas a Teams"]
+    O --> EX["Exportes"]
+    O --> CG["Cargue de listas<br/>(próximamente)"]
+    AL --> AL1["General de alertas"] & AL2["Planta activa"] & AL3["Skills"] & AL4["Reglas"] & AL5["Perfiles"] & AL6["Tarjeta de Teams"] & AL7["Reportes"]
+    P --> CF["Configuración<br/>coordinadores · reportes por división · tema"]
+    P --> US["Usuarios (ADMIN)"]

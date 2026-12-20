@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph WEB["Página web"]
+        direction LR
+        V1["Panel de operaciones"] --> V2["Operación<br/>campañas + apartados"]
+        V2 --> VA["Apartado Alertas"]
+        V2 --> VE["Apartado Exportes"]
+        V2 --> VC["Apartado Cargue<br/>(reservado)"]
+    end
+    subgraph APP["Aplicación Quarkus"]
+        direction LR
+        subgraph NUC["Núcleo"]
+            OP["Operaciones"]
+            CA["Campañas"]
+            CW["Cliente Wolkvox<br/>(cola por token)"]
+            SEG["Seguridad<br/>usuarios · sesión ·<br/>cifrado · auditoría"]
+        end
+        subgraph APA["Apartados"]
+            AL["Alertas a Teams<br/>planta · skills · reglas ·<br/>perfiles · tarjeta · reportes"]
+            EX["Exportes<br/>descarga · Excel ·<br/>nombre · registro"]
+            CG["Cargue de listas<br/>(reservado)"]
+        end
+    end
+    V1 -->|"/api/operaciones"| OP
+    V2 -->|"/api/operaciones/{id}/campanas"| CA
+    VA -->|"/api/operaciones/{id}/alertas"| AL
+    VE -->|"/api/operaciones/{id}/exportes"| EX
+    CA --> CW
+    AL --> CW
+    EX --> CW

@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph LAN["Red de la empresa"]
+        N["Navegadores del área de Workforce"]
+        subgraph SV["Servidor de la empresa  [POR CONFIRMAR: SO]"]
+            PX["Proxy HTTPS"]
+            J["covinoc-wolkvox-manager-runner.jar<br/>Java 21 · perfil nube"]
+            PG[("PostgreSQL")]
+        end
+        BA[("Base analítica")]
+    end
+    N -->|"HTTPS"| PX --> J
+    J --> PG
+    J --> BA
+    J -->|"Internet HTTPS"| W["wv{servidor}.wolkvox.com"]
+    J -->|"Internet HTTPS"| T["Teams / Power Automate"]
+    J -->|"OIDC"| E["login.microsoftonline.com"]

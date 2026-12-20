@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant P as Página (Exportes)
+    participant X as Servicio de exportes
+    participant C as Cliente Wolkvox (cola del token)
+    participant W as Wolkvox API
+    participant D as Base de datos
+    U->>P: Pulsa "Exportar" en la campaña 1021
+    P->>X: POST /api/operaciones/7/exportes/1021
+    X->>X: Marca la campaña "exportando" (evita doble pedido)
+    X->>C: Pide turno (máx. 2 simultáneas por token)
+    C->>W: GET campaign.php?api=campaign_15&campaign_id=1021
+    W-->>C: { total_records, records[] }
+    C-->>X: Respuesta
+    alt registros recibidos ≠ total_records o = 60.000
+        X-->>P: Aviso "posible exporte incompleto" (cifras)
+        U->>P: Decide descargar o cancelar
+    end
+    X->>X: Escribe Excel por partes (streaming)
+    X->>X: Nombre 1021-preview-Cobranza Norte-20122026.xlsx
+    X->>D: Registra exporte (usuario, hora, registros, resultado)
+    X-->>P: Archivo .xlsx
+    P-->>U: Descarga + "Exportado hoy 18:42 · 8.530 registros"

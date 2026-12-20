@@ -1,0 +1,22 @@
+flowchart TB
+    U["👤 Usuario de Workforce<br/>(navegador)"]
+    subgraph SRV["Servidor de la empresa"]
+        WEB["<b>Página web</b><br/>HTML + JavaScript (módulos ES)<br/>una vista por apartado"]
+        API["<b>Aplicación Quarkus</b><br/>Java 21 · API REST · programador de reportes"]
+        DB[("<b>Base de datos</b><br/>PostgreSQL (servidor) / H2 (local)<br/>migraciones Flyway")]
+        FS["<b>Archivos locales</b><br/>logs · coordinadores.xlsx · .env"]
+    end
+    W["Wolkvox API"]
+    T["Microsoft Teams"]
+    B[("Base analítica")]
+    E["Entra ID"]
+    U -->|"HTTPS"| WEB
+    WEB -->|"JSON /api/*"| API
+    API -->|"JDBC"| DB
+    API --> FS
+    API -->|"HTTPS · máx. 2 peticiones por token"| W
+    API -->|"HTTPS"| T
+    API -->|"JDBC solo lectura"| B
+    API -->|"OpenID Connect"| E
+    classDef c fill:#2e75b6,color:#fff,stroke:#1f4e79
+    class WEB,API,DB,FS c

@@ -1,0 +1,22 @@
+flowchart TB
+    U["👤 Usuarios de Workforce<br/>(analistas y auxiliares)"]
+    AD["👤 Administrador"]
+    S["<b>Covinoc Wolkvox Manager</b><br/>Aplicación web interna"]
+    W["Wolkvox<br/>(API por operación: servidor + token)"]
+    T["Microsoft Teams<br/>(flujos de Power Automate / webhooks)"]
+    B["Base analítica<br/>(PostgreSQL · esquema control_operativo)"]
+    E["Microsoft Entra ID<br/>(inicio de sesión)"]
+    C["👤 Coordinadores<br/>(reciben alertas)"]
+    AN["Área de Analítica<br/>(usa los exportes)"]
+    U -->|"Opera desde el navegador"| S
+    AD -->|"Administra usuarios"| S
+    S -->|"Agentes, skills, campañas, exportes"| W
+    S -->|"Tarjetas de alertas"| T
+    T -->|"Notifica"| C
+    S -->|"Lee planta activa"| B
+    S -->|"Valida identidad"| E
+    U -.->|"Lleva los exportes a SharePoint"| AN
+    classDef sis fill:#1f4e79,color:#fff,stroke:#0b2840
+    classDef ext fill:#eeeeee,stroke:#888
+    class S sis
+    class W,T,B,E ext
