@@ -1,4 +1,4 @@
-# Alertas Wolkvox
+# Covinoc Wolkvox Manager
 
 Aplicación web para vigilar en tiempo real los tiempos de los agentes de **varias operaciones**
 de Wolkvox. Cada operación (campaña) tiene su propio servidor y token de Wolkvox, su **planta
@@ -75,7 +75,7 @@ y :45. Un reporte manual **no** mueve la programación (uno manual a las 3:02 no
 - Protección contra peticiones de otros sitios (cabecera obligatoria), cabeceras de seguridad
   (CSP, X-Frame-Options…), validación de todos los datos, límite de 10 MB en archivos.
 - Los errores inesperados no muestran detalles técnicos: dan un código para buscar en
-  `logs/wolkvox-alertas.log`. El token y el enlace de Teams nunca se escriben en el log.
+  `logs/covinoc-wolkvox-manager.log`. El token y el enlace de Teams nunca se escriben en el log.
 - Varios servidores a la vez (nube): cada turno automático se reserva en la base de datos, así un
   reporte nunca se hace dos veces.
 
@@ -86,7 +86,7 @@ y :45. Un reporte manual **no** mueve la programación (uno manual a las 3:02 no
 - **Inicio de sesión con las cuentas de Microsoft de la empresa** (Entra ID, OpenID Connect). En la
   nube es obligatorio: sin sesión no se puede abrir ni la página ni la API (solo `/q/health`).
   La sesión va en una cookie cifrada, `HttpOnly` y `SameSite=Lax`.
-- **Logs**: `logs/wolkvox-alertas.log` (todo, rotación diaria), `logs/errores.log` (solo avisos y
+- **Logs**: `logs/covinoc-wolkvox-manager.log` (todo, rotación diaria), `logs/errores.log` (solo avisos y
   errores) y `logs/auditoria.log`. Las líneas de un reporte llevan el nombre de la operación.
 - **Auditoría**: cada cambio (inicios de sesión, usuarios, operaciones, reglas, planta activa,
   skills, perfiles, tarjeta, reportes manuales, pruebas de Teams) queda en `logs/auditoria.log` con el correo de quien lo hizo (categoría `auditoria`),
@@ -100,7 +100,7 @@ encendido siempre y la aplicación **no arranca** si faltan sus datos.
 ### 1. Registrar la aplicación en Entra ID (una sola vez, lo hace un administrador)
 
 1. [Portal de Azure](https://portal.azure.com) > **Microsoft Entra ID** > **Registros de aplicaciones** > **Nuevo registro**.
-   - Nombre: `Alertas Wolkvox`.
+   - Nombre: `Covinoc Wolkvox Manager`.
    - Tipos de cuenta: **Solo cuentas de este directorio organizativo** (un solo inquilino).
    - URI de redirección: plataforma **Web**, `https://TU-DOMINIO/autenticacion`
      (para probar en local agrega también `http://localhost:8080/autenticacion`).
@@ -109,7 +109,7 @@ encendido siempre y la aplicación **no arranca** si faltan sus datos.
 3. **Certificados y secretos** > **Nuevo secreto de cliente** → copia el **Valor** → `OIDC_CLIENT_SECRET`
    (guárdalo en el gestor de secretos de la nube; vence según la fecha que elijas).
 4. **Permisos de API**: deja los delegados `openid`, `profile`, `email` y `offline_access` (Microsoft Graph).
-5. Para que solo entren ciertas personas: **Aplicaciones empresariales** > `Alertas Wolkvox` >
+5. Para que solo entren ciertas personas: **Aplicaciones empresariales** > `Covinoc Wolkvox Manager` >
    **Propiedades** > **¿Asignación requerida?** = **Sí**, y en **Usuarios y grupos** agrega a los
    coordinadores/supervisores (o un grupo).
 
@@ -154,10 +154,10 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/wolkvox-alertas-3.0.0-runner.jar
+mvn package         genera target/covinoc-wolkvox-manager-3.0.0-runner.jar
 ```
 
-Paquetes (`src/main/java/com/alertas/wolkvox/`):
+Paquetes (`src/main/java/com/covinoc/wolkvox/`):
 
 ```
 api/            Endpoints REST (/api/...) y manejo de errores

@@ -241,5 +241,5 @@ function seccionInformacion(info) {
                 h('dt', {}, 'Zona horaria'), h('dd', {}, info.zonaHoraria),
                 h('dt', {}, 'Hora del servidor'), h('dd', {}, fechaHora(info.horaServidor)))
             : h('p', { class: 'ayuda' }, 'No se pudo consultar la información del servidor.'),
-        h('p', { class: 'ayuda' }, 'Registros: logs/wolkvox-alertas.log, logs/errores.log y logs/auditoria.log.'));
+        h('p', { class: 'ayuda' }, 'Registros: logs/covinoc-wolkvox-manager.log, logs/errores.log y logs/auditoria.log.'));
 }
