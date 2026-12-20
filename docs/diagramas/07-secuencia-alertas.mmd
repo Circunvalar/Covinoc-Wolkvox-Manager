@@ -14,8 +14,10 @@ sequenceDiagram
     W-->>A: Agentes con estado y tiempos
     A->>B: Planta activa de la división (vehículo, estado ACTIVO)
     A->>A: Cruzar agente → coordinador → skills
-    A->>D: Excepciones vigentes y agentes conectados antes hoy
+    A->>D: Excepciones activas del día
     A->>A: Filtrar por skills y evaluar reglas aplicando excepciones
-    A->>A: Detectar desconexiones (antes conectado, ahora no, sin excepción)
-    A->>T: Tarjeta: excesos por coordinador + desconexiones (con mención)
-    A->>D: Guardar reporte, desconexiones y acumulado del día
+    A->>A: Planta del día (agentes que iniciaron sesión hoy): medir desconexiones
+    A->>D: Desconexión > 30 min sin excepción: crear notificación (una vez)
+    Note over A,D: El analista revisa la notificación: aprueba excepción o reporta
+    A->>T: Tarjeta: excesos por coordinador + desconexiones que el analista reportó
+    A->>D: Guardar reporte y acumulado del día

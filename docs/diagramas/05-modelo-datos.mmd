@@ -62,19 +62,23 @@ erDiagram
         enum tipo "AMPLIAR_LIMITE | EXCLUIR_REGLA | EXCLUIR_ALERTAS | EXCLUIR_DESCONEXION"
         long regla_id "opcional"
         long nuevo_limite_segundos
-        datetime vigente_desde
-        datetime vigente_hasta
+        date dia
         string motivo
         string creada_por
+        boolean activa
+        long desconexion_id "opcional"
     }
     DESCONEXION {
         long id PK
         long operacion_id FK
         string agente
         string coordinador
-        datetime detectada_en
+        date dia
+        datetime desconectado_desde
         datetime reconectado_en
         long duracion_segundos
+        enum estado "PENDIENTE | EXCEPCION | REPORTADA"
+        string decidida_por
     }
     USUARIO {
         string usuario PK
