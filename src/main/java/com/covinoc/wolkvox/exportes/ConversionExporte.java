@@ -20,7 +20,12 @@ import java.nio.charset.StandardCharsets;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -29,8 +34,8 @@ import java.util.regex.Pattern;
 
 /**
  * Convierte la respuesta de campaign.php?api=campaign_15 (guardada en un archivo temporal) en un
- * Excel, sin cargar todo en memoria: una primera lectura junta las columnas (en el orden en que
- * aparecen, agregando las que traiga solo algún registro) y una segunda escribe las filas.
+ * Excel, sin cargar todo en memoria: una primera lectura junta las columnas (incluidas las que traiga
+ * solo algún registro) y una segunda escribe las filas con el encabezado de Wolkvox ({@link #ENCABEZADO}).
  * Todos los valores se escriben como texto para no perder ceros a la izquierda (documentos, teléfonos).
  */
 public final class ConversionExporte {
@@ -39,12 +44,63 @@ public final class ConversionExporte {
     private static final Pattern TOTAL_EN_MENSAJE = Pattern.compile("(\\d+)\\s+records?\\s+(?:were|was)\\s+found", Pattern.CASE_INSENSITIVE);
     private static final Logger LOG = Logger.getLogger(ConversionExporte.class);
 
+    /** Encabezado del archivo de exporte de Wolkvox, en su orden. */
+    static final List<String> ENCABEZADO = List.of(
+            "NOMBRE", "APELLIDO", "TIPOID", "ID", "EDAD", "SEXO", "PAIS", "DEPARTAMENTO", "CIUDAD", "ZONA", "DIRECCION",
+            "OPT1", "OPT2", "OPT3", "OPT4", "OPT5", "OPT6", "OPT7", "OPT8", "OPT9", "OPT10", "OPT11", "OPT12",
+            "TEL1", "TEL2", "TEL3", "TEL4", "TEL5", "TEL6", "TEL7", "TEL8", "TEL9", "TEL10", "OTROSTEL", "EMAIL",
+            "RECALL-INFO", "AGENTE", "RESULTADOREG", "FECHAFINREG", "LLAMADAS", "IDCALL", "COD01", "DESC1", "COD02", "DESC2",
+            "COMENTARIOSACUMULADOS", "DATE_RECALL", "COUNT_RECALL", "TEL_RECALL", "LAST_DIAL_TEL", "HISTORY_TEL");
+
     private ConversionExporte() {
+    }
+
+    /** Clave para comparar nombres de columna sin importar mayúsculas, tildes, guiones ni espacios. */
+    static String clave(String nombre) {
+        return Textos.normalizar(nombre).toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
+    /**
+     * Columnas del Excel: exactamente el encabezado de Wolkvox. Cada campo del JSON va en la columna de
+     * igual nombre; los que no estén en el encabezado no se escriben (solo se anota su nombre en el log).
+     */
+    record Distribucion(List<String> titulos, Map<String, Integer> indicePorCampo) {
+    }
+
+    static Distribucion distribuir(Iterable<String> camposJson) {
+        List<String> titulos = ENCABEZADO;
+        Map<String, Integer> porClave = new HashMap<>();
+        for (int i = 0; i < ENCABEZADO.size(); i++) {
+            porClave.put(clave(ENCABEZADO.get(i)), i);
+        }
+        Map<String, Integer> indice = new HashMap<>();
+        Set<Integer> usados = new HashSet<>();
+        List<String> sinEncabezado = new ArrayList<>();
+        for (String campo : camposJson) {
+            Integer i = porClave.get(clave(campo));
+            if (i != null && usados.add(i)) {
+                indice.put(campo, i);
+            } else {
+                sinEncabezado.add(campo);
+            }
+        }
+        if (!sinEncabezado.isEmpty() || usados.size() < ENCABEZADO.size()) {
+            List<String> vacios = new ArrayList<>();
+            for (int i = 0; i < ENCABEZADO.size(); i++) {
+                if (!usados.contains(i)) {
+                    vacios.add(ENCABEZADO.get(i));
+                }
+            }
+            // Solo nombres de columnas, nunca datos de clientes
+            LOG.infof("Exporte: campos de Wolkvox que no están en el encabezado (no se escriben): %s; columnas del encabezado sin dato: %s",
+                    sinEncabezado, vacios);
+        }
+        return new Distribucion(titulos, indice);
     }
 
     public static ResumenExporte convertir(Path json, Path xlsx) throws FuenteDatosException, IOException {
         Encabezado encabezado = leerEncabezado(json);
-        int escritos = escribirExcel(json, xlsx, encabezado.columnas, encabezado.campoRegistros);
+        int escritos = escribirExcel(json, xlsx, distribuir(encabezado.columnas.keySet()), encabezado.campoRegistros);
         return new ResumenExporte(escritos, encabezado.total);
     }
 
@@ -127,7 +183,7 @@ public final class ConversionExporte {
         return e;
     }
 
-    private static int escribirExcel(Path json, Path xlsx, Map<String, Integer> columnas, String campoRegistros) throws IOException {
+    private static int escribirExcel(Path json, Path xlsx, Distribucion columnas, String campoRegistros) throws IOException {
         SXSSFWorkbook libro = new SXSSFWorkbook(200);
         libro.setCompressTempFiles(true);
         int filas = 0;
@@ -139,11 +195,11 @@ public final class ConversionExporte {
             fuente.setBold(true);
             negrita.setFont(fuente);
             Row titulo = hoja.createRow(0);
-            columnas.forEach((nombre, indice) -> {
-                Cell c = titulo.createCell(indice);
-                c.setCellValue(nombre);
+            for (int i = 0; i < columnas.titulos().size(); i++) {
+                Cell c = titulo.createCell(i);
+                c.setCellValue(columnas.titulos().get(i));
                 c.setCellStyle(negrita);
-            });
+            }
             hoja.createFreezePane(0, 1);
 
             p.nextToken();
@@ -158,11 +214,15 @@ public final class ConversionExporte {
                     Row fila = hoja.createRow(++filas);
                     Map<Integer, String> valores = new HashMap<>();
                     while (p.nextToken() == JsonToken.FIELD_NAME) {
-                        int indice = columnas.get(p.currentName());
+                        Integer indice = columnas.indicePorCampo().get(p.currentName());
                         p.nextToken();
-                        valores.put(indice, texto(p));
+                        if (indice == null) {
+                            p.skipChildren();
+                        } else {
+                            valores.put(indice, texto(p));
+                        }
                     }
-                    for (int c = 0; c < columnas.size(); c++) {
+                    for (int c = 0; c < columnas.titulos().size(); c++) {
                         fila.createCell(c).setCellValue(valores.getOrDefault(c, ""));
                     }
                 }

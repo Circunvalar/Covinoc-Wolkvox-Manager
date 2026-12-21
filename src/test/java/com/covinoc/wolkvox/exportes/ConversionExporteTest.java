@@ -57,9 +57,9 @@ class ConversionExporteTest {
     void respuestaRealConDataYTotalEnElMensaje() throws Exception {
         Path origen = json("""
                 {"code":200,"error":null,"msg":"3 records were found","data":[
-                  {"nombre_cliente":"Ana","id_cliente":"00123"},
-                  {"nombre_cliente":"Luis","id_cliente":"045"},
-                  {"nombre_cliente":"Eva","id_cliente":"7","tel1":"300"}]}""");
+                  {"nombre":"Ana","id":"00123"},
+                  {"nombre":"Luis","id":"045"},
+                  {"nombre":"Eva","id":"7","tel1":"300"}]}""");
         Path xlsx = carpeta.resolve("real.xlsx");
 
         ResumenExporte r = ConversionExporte.convertir(origen, xlsx);
@@ -67,8 +67,11 @@ class ConversionExporteTest {
         assertEquals(3, r.registros());
         assertEquals(3, r.totalWolkvox());
         assertFalse(r.posiblementeIncompleto());
-        assertEquals(List.of("nombre_cliente", "id_cliente", "tel1"), leer(xlsx).get(0));
-        assertEquals(List.of("Eva", "7", "300"), leer(xlsx).get(3));
+        assertEquals(ConversionExporte.ENCABEZADO, leer(xlsx).get(0));
+        List<String> eva = leer(xlsx).get(3);
+        assertEquals("Eva", eva.get(0));
+        assertEquals("7", eva.get(3));
+        assertEquals("300", eva.get(ConversionExporte.ENCABEZADO.indexOf("TEL1")));
     }
 
     @Test
@@ -81,11 +84,11 @@ class ConversionExporteTest {
     }
 
     @Test
-    void columnasEnElOrdenDeWolkvoxYUnaFilaPorRegistro() throws Exception {
+    void encabezadoDeWolkvoxYUnaFilaPorRegistro() throws Exception {
         Path origen = json("""
                 {"code":"200","total_records":"2","campaign_id":"1021","records":[
-                  {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567","opt1":""},
-                  {"nombre_cliente":"Luis","id_cliente":"045","tel1":null,"opt1":"x","nuevo":7}]}""");
+                  {"tel1":"3001234567","ID":"00123","Nombre":"Ana","recall_info":"r","opt1":""},
+                  {"tel1":null,"ID":"045","Nombre":"Luis","recall_info":"","opt1":"x","nuevo":7}]}""");
         Path xlsx = carpeta.resolve("salida.xlsx");
 
         ResumenExporte r = ConversionExporte.convertir(origen, xlsx);
@@ -93,10 +96,21 @@ class ConversionExporteTest {
         assertEquals(2, r.registros());
         assertEquals(2, r.totalWolkvox());
         assertFalse(r.posiblementeIncompleto());
-        assertEquals(List.of(
-                List.of("nombre_cliente", "id_cliente", "tel1", "opt1", "nuevo"),
-                List.of("Ana", "00123", "3001234567", "", ""),
-                List.of("Luis", "045", "", "x", "7")), leer(xlsx));
+        List<List<String>> filas = leer(xlsx);
+        List<String> titulos = ConversionExporte.ENCABEZADO;
+        assertEquals(titulos, filas.get(0), "exactamente el encabezado de Wolkvox");
+        assertEquals(51, filas.get(2).size(), "lo que no está en el encabezado no se escribe");
+        int tel1 = titulos.indexOf("TEL1");
+        int recall = titulos.indexOf("RECALL-INFO");
+        int opt1 = titulos.indexOf("OPT1");
+        assertEquals("Ana", filas.get(1).get(0));
+        assertEquals("00123", filas.get(1).get(3));
+        assertEquals("3001234567", filas.get(1).get(tel1));
+        assertEquals("r", filas.get(1).get(recall));
+        assertEquals("", filas.get(1).get(1), "columna del encabezado que Wolkvox no trajo");
+        assertEquals("", filas.get(2).get(tel1));
+        assertEquals("x", filas.get(2).get(opt1));
+        assertFalse(filas.get(2).contains("7"));
     }
 
     @Test

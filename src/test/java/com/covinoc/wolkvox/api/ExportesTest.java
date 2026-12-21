@@ -94,9 +94,9 @@ class ExportesTest {
                 // Formato del servidor real: registros en "data" y total en "msg"
                 case "api=campaign_15&campaign_id=1021" -> responder(ex, 200, """
                         {"code":200,"error":null,"msg":"3 records were found","data":[
-                          {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567"},
-                          {"nombre_cliente":"Luis","id_cliente":"045","tel1":"3007654321"},
-                          {"nombre_cliente":"Eva","id_cliente":"9","tel1":null}]}""");
+                          {"nombre":"Ana","id":"00123","tel1":"3001234567"},
+                          {"nombre":"Luis","id":"045","tel1":"3007654321"},
+                          {"nombre":"Eva","id":"9","tel1":null}]}""");
                 case "api=campaign_15&campaign_id=1034" -> responder(ex, 200, """
                         {"code":"200","total_records":"65000","campaign_id":"1034","records":[{"nombre_cliente":"Sol"}]}""");
                 case "api=campaign_15&campaign_id=1050" -> responder(ex, 500, "error interno");
@@ -207,8 +207,9 @@ class ExportesTest {
         try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(r.asByteArray()))) {
             Sheet hoja = libro.getSheetAt(0);
             assertEquals(4, hoja.getPhysicalNumberOfRows());
-            assertEquals("nombre_cliente", hoja.getRow(0).getCell(0).getStringCellValue());
-            assertEquals("00123", hoja.getRow(1).getCell(1).getStringCellValue());
+            assertEquals("NOMBRE", hoja.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("HISTORY_TEL", hoja.getRow(0).getCell(50).getStringCellValue());
+            assertEquals("00123", hoja.getRow(1).getCell(3).getStringCellValue());
         }
         assertEquals(antes, temporalesDeExporte(), "no debe quedar copia del exporte en el servidor");
 
