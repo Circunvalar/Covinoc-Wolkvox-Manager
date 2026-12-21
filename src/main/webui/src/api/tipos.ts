@@ -308,6 +308,7 @@ export interface VistaPreviaTarjeta {
 
 // ---- Configuración general ----
 export interface Info {
+  version: string;
   zonaHoraria: string;
   horaServidor: string;
 }

@@ -6,7 +6,7 @@
 
     <groupId>com.covinoc</groupId>
     <artifactId>covinoc-wolkvox-manager</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
     <name>Covinoc Wolkvox Manager</name>
     <description>Aplicación web para alertas de tiempos de agentes Wolkvox por operación</description>
 

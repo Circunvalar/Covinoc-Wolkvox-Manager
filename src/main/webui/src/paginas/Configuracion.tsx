@@ -22,7 +22,7 @@ export function Configuracion() {
         <MiSesion />
         <Seccion titulo="Información">
           {info.data
-            ? <Datos filas={[['Zona horaria', info.data.zonaHoraria], ['Hora del servidor', fechaHora(info.data.horaServidor)]]} />
+            ? <Datos filas={[['Versión', info.data.version], ['Zona horaria', info.data.zonaHoraria], ['Hora del servidor', fechaHora(info.data.horaServidor)]]} />
             : <Text size="sm" c="dimmed">{info.isPending ? 'Consultando…' : 'No se pudo consultar la información del servidor.'}</Text>}
           <Text size="sm" c="dimmed">Registros: logs/covinoc-wolkvox-manager.log, logs/errores.log y logs/auditoria.log.</Text>
         </Seccion>
