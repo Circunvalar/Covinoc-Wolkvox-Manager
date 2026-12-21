@@ -78,6 +78,19 @@ class FlujoCompletoTest {
                 out.write(cuerpo);
             }
         });
+        // Login - Logout: los mismos agentes del tiempo real (nadie desconectado)
+        simulado.createContext("/api/v2/reports_manager.php", ex -> {
+            String json = """
+                    {"code":"200","error":null,"msg":"3 records were found","data":[
+                      {"agent_name":"Ana Gómez","agent_id":"1001","agent_dni":"1","date":"2026-01-01","login":"2026-01-01 07:00:00","logout":"2026-01-01 07:30:00","login_time":"00:30:00"},
+                      {"agent_name":"Luis Pérez","agent_id":"1002","agent_dni":"2","date":"2026-01-01","login":"2026-01-01 07:00:00","logout":"2026-01-01 07:30:00","login_time":"00:30:00"},
+                      {"agent_name":"Sofía Torres","agent_id":"1005","agent_dni":"5","date":"2026-01-01","login":"2026-01-01 07:00:00","logout":"2026-01-01 07:30:00","login_time":"00:30:00"}]}""";
+            byte[] cuerpo = json.getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, cuerpo.length);
+            try (OutputStream out = ex.getResponseBody()) {
+                out.write(cuerpo);
+            }
+        });
         simulado.createContext("/teams", ex -> {
             recibidosTeams.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             ex.sendResponseHeaders(202, -1);

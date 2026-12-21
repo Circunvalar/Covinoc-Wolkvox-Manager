@@ -118,6 +118,14 @@ public interface ConfigAlertas {
         @WithDefault("time_state_now")
         String campoTiempoEstado();
 
+        /** Formato de date_ini y date_end en los reportes de Wolkvox (reports_manager.php). */
+        @WithDefault("yyyyMMddHHmmss")
+        String formatoFechaReportes();
+
+        /** Minutos desconectado a partir de los cuales se crea un aviso para revisar. */
+        @WithDefault("30")
+        int minutosDesconexion();
+
         /**
          * URL para consultar las skills de un agente ({servidor}, {agente}). Vacía = no se consulta.
          * Depende de la API habilitada en Wolkvox, por eso no tiene valor por defecto.

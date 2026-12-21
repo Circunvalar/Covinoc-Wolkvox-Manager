@@ -12,7 +12,10 @@ import com.covinoc.wolkvox.dominio.Infraccion;
 import com.covinoc.wolkvox.dominio.OrigenReporte;
 import com.covinoc.wolkvox.dominio.ResultadoReporte;
 import com.covinoc.wolkvox.dominio.ResultadoReporte.Estado;
+import com.covinoc.wolkvox.desconexiones.ServicioDesconexiones;
 import com.covinoc.wolkvox.error.AlertasException;
+import com.covinoc.wolkvox.excepciones.ExcepcionesActivas;
+import com.covinoc.wolkvox.excepciones.ServicioExcepciones;
 import com.covinoc.wolkvox.error.NoEncontradoException;
 import com.covinoc.wolkvox.error.NotificacionException;
 import com.covinoc.wolkvox.error.ReporteExcelException;
@@ -55,6 +58,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 /**
  * Hace un reporte completo de UNA operación: reglas → agentes de Wolkvox → cruce con el
@@ -86,6 +90,12 @@ public class ServicioReporte {
     ServicioAcumuladoDia acumulado;
 
     @Inject
+    ServicioExcepciones servicioExcepciones;
+
+    @Inject
+    ServicioDesconexiones desconexiones;
+
+    @Inject
     ServicioTarjeta tarjetas;
 
     @Inject
@@ -110,7 +120,7 @@ public class ServicioReporte {
     record Instantanea(long id, String nombre, String servidor, String tokenCifrado, String webhookCifrado,
                        boolean enviarTeams, boolean incluirTodos, Contacto coordinadorDefecto,
                        PlantillaTarjeta plantilla, ReglasTiempo reglas, PlantaActiva planta, SkillsAgentes skills,
-                       String perfil) {
+                       String perfil, ExcepcionesActivas excepciones) {
     }
 
     /** Archivo para descargar. */
@@ -192,8 +202,15 @@ public class ServicioReporte {
 
             // 3. Filtro principal: skills seleccionadas
             FiltroSkills.Resultado filtro = FiltroSkills.aplicar(todas, op.skills());
-            List<Infraccion> infracciones = filtro.infracciones();
             avisarFiltroSkills(filtro, advertencias);
+
+            // 3b. Excepciones del día: lo exceptuado no se alerta (queda en las advertencias)
+            ExcepcionesActivas.Aplicadas aplicadas = op.excepciones().aplicar(filtro.infracciones());
+            List<Infraccion> infracciones = aplicadas.alertas();
+            avisarExceptuadas(aplicadas.exceptuadas(), advertencias);
+
+            // 3c. Desconexiones: planta del día (Login - Logout) contra este mismo tiempo real
+            revisarDesconexiones(op, token, agentes, cap, advertencias, problemas);
 
             // 4. Acumulado del día + Excel
             List<AlertaRegistrada> dia = acumulado.registrar(op.id(), inicio, origen, op.perfil(), infracciones);
@@ -272,6 +289,31 @@ public class ServicioReporte {
                 + "(no se notifican en Teams): " + lista + ".");
     }
 
+    private static void avisarExceptuadas(List<Infraccion> exceptuadas, List<String> advertencias) {
+        if (exceptuadas.isEmpty()) {
+            return;
+        }
+        String lista = exceptuadas.stream().limit(30)
+                .map(i -> i.agente().nombreVisible() + " (" + i.regla() + ")").collect(Collectors.joining(", "));
+        advertencias.add(exceptuadas.size() + " alerta(s) no se notificaron por excepciones del día: " + lista
+                + (exceptuadas.size() > 30 ? " y " + (exceptuadas.size() - 30) + " más" : "") + ".");
+    }
+
+    private void revisarDesconexiones(Instantanea op, String token, List<Agente> agentes, PlantaActiva cap,
+                                      List<String> advertencias, List<String> problemas) throws InterruptedException {
+        try {
+            ServicioDesconexiones.Revision r = desconexiones.revisar(op.id(), op.servidor(), token, agentes, cap, op.excepciones());
+            if (r.nuevosAvisos() > 0) {
+                advertencias.add(r.nuevosAvisos() + " desconexión(es) larga(s) quedaron para revisar en la campana de avisos.");
+            }
+        } catch (AlertasException | ValidacionException e) {
+            problemas.add("Desconexiones: " + e.getMessage());
+        } catch (RuntimeException e) {
+            LOG.errorf(e, "Error inesperado revisando desconexiones");
+            problemas.add("Desconexiones: error inesperado (" + e.getClass().getSimpleName() + ").");
+        }
+    }
+
     private static void avisarFiltroSkills(FiltroSkills.Resultado filtro, List<String> advertencias) {
         if (!filtro.filtroActivo()) {
             advertencias.add("No hay skills seleccionadas: se reportaron todos los agentes. Elige las skills en la pestaña Skills.");
@@ -343,7 +385,7 @@ public class ServicioReporte {
                 op.coordinadorDefectoCorreo);
         return new Instantanea(op.id, op.nombre, op.servidorWolkvox, op.tokenCifrado, op.webhookCifrado,
                 op.enviarTeams, op.incluirTodosAgentes, porDefecto, tarjetas.desdeJson(op.plantillaTarjeta),
-                servicioReglas.activas(operacionId), planta, skills, nombrePerfil(op));
+                servicioReglas.activas(operacionId), planta, skills, nombrePerfil(op), servicioExcepciones.activas(operacionId));
     }
 
     private static String nombrePerfil(Operacion op) {
