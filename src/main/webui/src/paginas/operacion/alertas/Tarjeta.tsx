@@ -16,7 +16,7 @@ import { useOperacion } from '../contexto';
 const NOMBRES_COLOR: Record<ColorTexto, string> = { DEFAULT: 'Normal', ACCENT: 'Azul', GOOD: 'Verde', WARNING: 'Amarillo', ATTENTION: 'Rojo' };
 
 type CampoTexto = 'titulo' | 'subtitulo' | 'mensaje' | 'encabezadoGrupo' | 'textoSinCoordinador' | 'piePagina' | 'jsonAvanzado'
-  | 'tituloDesconexiones' | 'lineaDesconexion';
+  | 'tituloDesconexiones' | 'lineaDesconexion' | 'tituloSoloDesconexiones';
 
 /**
  * Tarjeta de Teams: editor visual o avanzado (JSON) con vista previa en vivo. La vista previa la
@@ -237,6 +237,8 @@ function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTar
           {campo('tituloDesconexiones', 'Título del bloque')}
           {campo('lineaDesconexion', 'Texto de cada desconexión', 'Una línea por agente.', { max: 500 })}
           {chips(ayuda.variablesDesconexion, 'Variables de cada desconexión')}
+          {campo('tituloSoloDesconexiones', 'Título de la tarjeta al reportar una desconexión',
+            'Cuando le das "Reportar" a una desconexión, la tarjeta sale con este título, la operación, la fecha y la hora, sin conteo de alertas ni pie del Excel.')}
         </Stack>
       </Card>
       <Divider />

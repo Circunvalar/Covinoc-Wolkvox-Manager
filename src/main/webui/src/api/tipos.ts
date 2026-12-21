@@ -290,6 +290,7 @@ export interface PlantillaTarjeta {
   jsonAvanzado: string | null;
   tituloDesconexiones: string;
   lineaDesconexion: string;
+  tituloSoloDesconexiones: string;
 }
 
 export interface AyudaTarjeta {

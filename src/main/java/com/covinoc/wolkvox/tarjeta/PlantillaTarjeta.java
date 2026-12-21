@@ -31,18 +31,21 @@ public record PlantillaTarjeta(
         String piePagina,
         String jsonAvanzado,
         String tituloDesconexiones,
-        String lineaDesconexion) {
+        String lineaDesconexion,
+        String tituloSoloDesconexiones) {
 
     public static final int MAX_FILAS_LIMITE = 100;
     public static final String TITULO_DESCONEXIONES = "🔌 Desconexiones";
     public static final String LINEA_DESCONEXION = "**{agente}** · desconectado desde las {desde} · lleva {transcurrido}";
+    /** Título de la tarjeta cuando solo trae desconexiones (al darle "Reportar" a una). */
+    public static final String TITULO_SOLO_DESCONEXIONES = "🔌 Agente desconectado";
 
     /** Para plantillas guardadas antes del bloque de desconexiones. */
     public PlantillaTarjeta(Modo modo, String titulo, ColorTexto colorTitulo, String subtitulo, String mensaje,
                             boolean agruparPorCoordinador, String encabezadoGrupo, String textoSinCoordinador,
                             List<Columna> columnas, boolean resaltarExceso, int maxFilas, String piePagina, String jsonAvanzado) {
         this(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador, encabezadoGrupo, textoSinCoordinador,
-                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, null, null);
+                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, null, null, null);
     }
 
     public enum Modo { VISUAL, AVANZADO }
@@ -123,7 +126,8 @@ public record PlantillaTarjeta(
                 "Excel con todas las alertas del día: {archivo}",
                 null,
                 TITULO_DESCONEXIONES,
-                LINEA_DESCONEXION);
+                LINEA_DESCONEXION,
+                TITULO_SOLO_DESCONEXIONES);
     }
 
     /** Completa valores vacíos con los de por defecto y deja todas las columnas una vez. */
@@ -159,12 +163,13 @@ public record PlantillaTarjeta(
                 piePagina == null ? "" : piePagina,
                 jsonAvanzado,
                 tituloDesconexiones == null || tituloDesconexiones.isBlank() ? TITULO_DESCONEXIONES : tituloDesconexiones,
-                lineaDesconexion == null || lineaDesconexion.isBlank() ? LINEA_DESCONEXION : lineaDesconexion);
+                lineaDesconexion == null || lineaDesconexion.isBlank() ? LINEA_DESCONEXION : lineaDesconexion,
+                tituloSoloDesconexiones == null || tituloSoloDesconexiones.isBlank() ? TITULO_SOLO_DESCONEXIONES : tituloSoloDesconexiones);
     }
 
     public PlantillaTarjeta conMaxFilas(int filas) {
         return new PlantillaTarjeta(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador,
                 encabezadoGrupo, textoSinCoordinador, columnas, resaltarExceso, filas, piePagina, jsonAvanzado,
-                tituloDesconexiones, lineaDesconexion);
+                tituloDesconexiones, lineaDesconexion, tituloSoloDesconexiones);
     }
 }

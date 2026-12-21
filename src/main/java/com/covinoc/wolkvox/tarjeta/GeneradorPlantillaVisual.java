@@ -27,14 +27,19 @@ public final class GeneradorPlantillaVisual {
         tarjeta.put("version", "1.4");
         ArrayNode cuerpo = tarjeta.putArray("body");
 
+        // Encabezado normal: cuando hay alertas de tiempo
         cuerpo.add(texto(variables(p.titulo())).put("size", "Large").put("weight", "Bolder")
-                .put("color", p.colorTitulo().adaptive()));
+                .put("color", p.colorTitulo().adaptive()).put("$when", "${hay_alertas}"));
         if (!p.subtitulo().isBlank()) {
-            cuerpo.add(texto(variables(p.subtitulo())).put("isSubtle", true).put("spacing", "None"));
+            cuerpo.add(texto(variables(p.subtitulo())).put("isSubtle", true).put("spacing", "None").put("$when", "${hay_alertas}"));
         }
         if (!p.mensaje().isBlank()) {
-            cuerpo.add(texto(variables(p.mensaje())));
+            cuerpo.add(texto(variables(p.mensaje())).put("$when", "${hay_alertas}"));
         }
+        // Tarjeta de solo desconexiones (botón "Reportar"): su propio título, sin conteo de alertas
+        cuerpo.add(texto(variables(p.tituloSoloDesconexiones())).put("size", "Large").put("weight", "Bolder")
+                .put("color", "Attention").put("$when", "${!hay_alertas}"));
+        cuerpo.add(texto("${operacion} · ${fecha} ${hora}").put("isSubtle", true).put("spacing", "None").put("$when", "${!hay_alertas}"));
 
         List<Columna> visibles = p.columnas().stream().filter(Columna::visible).toList();
         ObjectNode filaAlerta = fila(visibles, p.resaltarExceso()).put("$data", "${alertas}");
@@ -54,7 +59,7 @@ public final class GeneradorPlantillaVisual {
         cuerpo.add(texto("… y ${mas_alertas} alerta(s) más. Ver el Excel del reporte.")
                 .put("$when", "${hay_mas}").put("size", "Small").put("isSubtle", true));
         if (!p.piePagina().isBlank()) {
-            cuerpo.add(texto(variables(p.piePagina())).put("size", "Small").put("isSubtle", true));
+            cuerpo.add(texto(variables(p.piePagina())).put("size", "Small").put("isSubtle", true).put("$when", "${hay_alertas}"));
         }
 
         tarjeta.putObject("msteams").put("width", "Full");

@@ -149,7 +149,8 @@ public class ServicioTarjeta {
         List<String> errores = new ArrayList<>();
         if (p.titulo().length() > 300 || p.subtitulo().length() > 500 || p.mensaje().length() > 2000
                 || p.piePagina().length() > 500 || p.encabezadoGrupo().length() > 300
-                || p.tituloDesconexiones().length() > 300 || p.lineaDesconexion().length() > 500) {
+                || p.tituloDesconexiones().length() > 300 || p.lineaDesconexion().length() > 500
+                || p.tituloSoloDesconexiones().length() > 300) {
             errores.add("Algún texto de la tarjeta es demasiado largo.");
         }
         if (p.modo() == Modo.VISUAL && p.columnas().stream().noneMatch(PlantillaTarjeta.Columna::visible)) {
