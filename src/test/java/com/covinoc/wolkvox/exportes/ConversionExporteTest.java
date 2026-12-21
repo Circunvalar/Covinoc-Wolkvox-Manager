@@ -52,6 +52,34 @@ class ConversionExporteTest {
         return filas;
     }
 
+    /** Así responde el servidor real (wv0015): los registros en "data" y el total en "msg". */
+    @Test
+    void respuestaRealConDataYTotalEnElMensaje() throws Exception {
+        Path origen = json("""
+                {"code":200,"error":null,"msg":"3 records were found","data":[
+                  {"nombre_cliente":"Ana","id_cliente":"00123"},
+                  {"nombre_cliente":"Luis","id_cliente":"045"},
+                  {"nombre_cliente":"Eva","id_cliente":"7","tel1":"300"}]}""");
+        Path xlsx = carpeta.resolve("real.xlsx");
+
+        ResumenExporte r = ConversionExporte.convertir(origen, xlsx);
+
+        assertEquals(3, r.registros());
+        assertEquals(3, r.totalWolkvox());
+        assertFalse(r.posiblementeIncompleto());
+        assertEquals(List.of("nombre_cliente", "id_cliente", "tel1"), leer(xlsx).get(0));
+        assertEquals(List.of("Eva", "7", "300"), leer(xlsx).get(3));
+    }
+
+    @Test
+    void totalDelMensajeMayorQueLoRecibidoEsIncompleto() throws Exception {
+        ResumenExporte r = ConversionExporte.convertir(json("""
+                {"code":200,"msg":"5 records were found","data":[{"a":"1"},{"a":"2"}]}"""), carpeta.resolve("m.xlsx"));
+        assertEquals(2, r.registros());
+        assertEquals(5, r.totalWolkvox());
+        assertTrue(r.posiblementeIncompleto());
+    }
+
     @Test
     void columnasEnElOrdenDeWolkvoxYUnaFilaPorRegistro() throws Exception {
         Path origen = json("""

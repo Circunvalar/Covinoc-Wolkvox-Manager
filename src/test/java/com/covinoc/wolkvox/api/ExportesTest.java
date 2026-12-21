@@ -91,8 +91,9 @@ class ExportesTest {
         simulado.createContext("/api/v2/campaign.php", ex -> {
             String q = ex.getRequestURI().getRawQuery();
             switch (q) {
+                // Formato del servidor real: registros en "data" y total en "msg"
                 case "api=campaign_15&campaign_id=1021" -> responder(ex, 200, """
-                        {"code":"200","total_records":"3","campaign_id":"1021","records":[
+                        {"code":200,"error":null,"msg":"3 records were found","data":[
                           {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567"},
                           {"nombre_cliente":"Luis","id_cliente":"045","tel1":"3007654321"},
                           {"nombre_cliente":"Eva","id_cliente":"9","tel1":null}]}""");

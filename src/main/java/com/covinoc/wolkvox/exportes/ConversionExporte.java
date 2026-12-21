@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Convierte la respuesta de campaign.php?api=campaign_15 (guardada en un archivo temporal) en un
@@ -34,6 +36,7 @@ import java.util.Map;
 public final class ConversionExporte {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern TOTAL_EN_MENSAJE = Pattern.compile("(\\d+)\\s+records?\\s+(?:were|was)\\s+found", Pattern.CASE_INSENSITIVE);
     private static final Logger LOG = Logger.getLogger(ConversionExporte.class);
 
     private ConversionExporte() {
@@ -41,7 +44,7 @@ public final class ConversionExporte {
 
     public static ResumenExporte convertir(Path json, Path xlsx) throws FuenteDatosException, IOException {
         Encabezado encabezado = leerEncabezado(json);
-        int escritos = escribirExcel(json, xlsx, encabezado.columnas);
+        int escritos = escribirExcel(json, xlsx, encabezado.columnas, encabezado.campoRegistros);
         return new ResumenExporte(escritos, encabezado.total);
     }
 
@@ -54,6 +57,8 @@ public final class ConversionExporte {
         /** Solo los nombres de los campos de primer nivel (nunca datos de clientes), para el log. */
         final LinkedHashSet<String> campos = new LinkedHashSet<>();
         String tipoRecords;
+        /** Campo que trae la lista: "data" en los servidores reales, "records" según la documentación. */
+        String campoRegistros;
     }
 
     private static Encabezado leerEncabezado(Path json) throws FuenteDatosException, IOException {
@@ -70,9 +75,10 @@ public final class ConversionExporte {
                 JsonToken valor = p.nextToken();
                 e.campos.add(campo);
                 switch (campo) {
-                    case "records" -> {
-                        e.tipoRecords = String.valueOf(valor);
-                        if (valor == JsonToken.START_ARRAY) {
+                    case "records", "data" -> {
+                        e.tipoRecords = campo + "=" + valor;
+                        if (valor == JsonToken.START_ARRAY && e.campoRegistros == null) {
+                            e.campoRegistros = campo;
                             e.conRegistros = true;
                             while (p.nextToken() == JsonToken.START_OBJECT) {
                                 while (p.nextToken() == JsonToken.FIELD_NAME) {
@@ -87,7 +93,18 @@ public final class ConversionExporte {
                     }
                     case "total_records" -> e.total = entero(p.getValueAsString());
                     case "code" -> e.code = p.getValueAsString();
-                    case "msg", "error" -> {
+                    case "msg" -> {
+                        String t = p.getValueAsString();
+                        if (t != null && !t.isBlank()) {
+                            e.mensaje = e.mensaje == null ? t : e.mensaje + " · " + t;
+                            // El total viene en el mensaje: "2760 records were found"
+                            Matcher m = TOTAL_EN_MENSAJE.matcher(t);
+                            if (e.total == null && m.find()) {
+                                e.total = entero(m.group(1));
+                            }
+                        }
+                    }
+                    case "error" -> {
                         String t = p.getValueAsString();
                         if (t != null && !t.isBlank()) {
                             e.mensaje = e.mensaje == null ? t : e.mensaje + " · " + t;
@@ -102,7 +119,7 @@ public final class ConversionExporte {
             throw new FuenteDatosException("Wolkvox respondió algo que no es un exporte válido. Inténtalo de nuevo en unos minutos.", ex);
         }
         if (!e.conRegistros) {
-            LOG.warnf("La respuesta de Wolkvox no trae la lista 'records'. Campos recibidos: %s; records=%s; code=%s; mensaje=%s",
+            LOG.warnf("La respuesta de Wolkvox no trae la lista de registros ('data' o 'records'). Campos recibidos: %s; records=%s; code=%s; mensaje=%s",
                     e.campos, e.tipoRecords == null ? "no viene" : e.tipoRecords, e.code, Textos.recortar(e.mensaje, 300));
             throw new FuenteDatosException("Wolkvox no entregó registros" + (e.code == null ? "" : " (código " + e.code + ")")
                     + (e.mensaje == null ? "." : ": " + Textos.recortar(e.mensaje, 200)));
@@ -110,7 +127,7 @@ public final class ConversionExporte {
         return e;
     }
 
-    private static int escribirExcel(Path json, Path xlsx, Map<String, Integer> columnas) throws IOException {
+    private static int escribirExcel(Path json, Path xlsx, Map<String, Integer> columnas, String campoRegistros) throws IOException {
         SXSSFWorkbook libro = new SXSSFWorkbook(200);
         libro.setCompressTempFiles(true);
         int filas = 0;
@@ -133,7 +150,7 @@ public final class ConversionExporte {
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String campo = p.currentName();
                 JsonToken valor = p.nextToken();
-                if (!"records".equals(campo) || valor != JsonToken.START_ARRAY) {
+                if (!campo.equals(campoRegistros) || valor != JsonToken.START_ARRAY) {
                     p.skipChildren();
                     continue;
                 }
