@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -142,7 +143,11 @@ public class ServicioExportes {
     /** Envía el archivo temporal y lo borra, aunque el envío falle. */
     public static void enviarYBorrar(Path archivo, OutputStream salida) throws IOException {
         try {
-            Files.copy(archivo, salida);
+            long bytes = Files.copy(archivo, salida);
+            LOG.infof("Archivo enviado al navegador: %d bytes", bytes);
+        } catch (IOException | RuntimeException e) {
+            LOG.warnf("No se pudo enviar el archivo al navegador (%s): %s", e.getClass().getName(), e.getMessage());
+            throw e;
         } finally {
             Files.deleteIfExists(archivo);
         }
@@ -166,7 +171,19 @@ public class ServicioExportes {
             if (xlsx != null) {
                 Files.deleteIfExists(xlsx);
             }
-            registrar(op.id(), c, nombre, usuario, null, ExporteCampana.Resultado.ERROR, Textos.recortar(e.getMessage(), 900));
+            // La misma referencia sale en la pantalla y en el log, para encontrar el detalle
+            String referencia = "EXP-" + UUID.randomUUID().toString().substring(0, 6);
+            String mensaje = (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + " (referencia " + referencia + ")";
+            if (e instanceof FuenteDatosException) {
+                LOG.warnf("Exporte fallido %s: operación %d, campaña %s: %s%s", referencia, op.id(), c.campaignId, e.getMessage(),
+                        e.getCause() == null ? "" : " [causa: " + e.getCause() + "]");
+            } else {
+                LOG.errorf(e, "Exporte fallido %s: operación %d, campaña %s", referencia, op.id(), c.campaignId);
+            }
+            registrar(op.id(), c, nombre, usuario, null, ExporteCampana.Resultado.ERROR, Textos.recortar(mensaje, 900));
+            if (e instanceof FuenteDatosException) {
+                throw new FuenteDatosException(mensaje, e);
+            }
             throw e;
         } finally {
             Files.deleteIfExists(json);

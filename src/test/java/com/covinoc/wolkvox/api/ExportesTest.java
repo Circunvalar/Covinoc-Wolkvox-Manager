@@ -235,9 +235,12 @@ class ExportesTest {
         long id1050 = given().get(ruta("/campanas")).then().extract().<Integer>path("find { it.campaignId == '1050' }.id").longValue();
         pagina().post(ruta("/campanas/" + id1050 + "/exporte")).then().statusCode(400)
                 .contentType(ContentType.JSON)
-                .body("mensaje", containsString("error interno"));
+                .body("mensaje", containsString("error interno"))
+                // La referencia que ve la persona es la misma que queda en el log
+                .body("mensaje", containsString("(referencia EXP-"));
         given().get(ruta("/campanas")).then()
-                .body("find { it.campaignId == '1050' }.exporteHoy.resultado", equalTo("ERROR"));
+                .body("find { it.campaignId == '1050' }.exporteHoy.resultado", equalTo("ERROR"))
+                .body("find { it.campaignId == '1050' }.exporteHoy.mensaje", containsString("referencia EXP-"));
         assertEquals(antes, temporalesDeExporte());
     }
 

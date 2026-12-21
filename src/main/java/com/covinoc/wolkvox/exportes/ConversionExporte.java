@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jboss.logging.Logger;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
@@ -14,11 +15,14 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 
 /**
@@ -30,6 +34,7 @@ import java.util.Map;
 public final class ConversionExporte {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Logger LOG = Logger.getLogger(ConversionExporte.class);
 
     private ConversionExporte() {
     }
@@ -46,19 +51,27 @@ public final class ConversionExporte {
         String code;
         String mensaje;
         boolean conRegistros;
+        /** Solo los nombres de los campos de primer nivel (nunca datos de clientes), para el log. */
+        final LinkedHashSet<String> campos = new LinkedHashSet<>();
+        String tipoRecords;
     }
 
     private static Encabezado leerEncabezado(Path json) throws FuenteDatosException, IOException {
         Encabezado e = new Encabezado();
         try (JsonParser p = JSON.getFactory().createParser(json.toFile())) {
-            if (p.nextToken() != JsonToken.START_OBJECT) {
+            JsonToken primero = p.nextToken();
+            if (primero != JsonToken.START_OBJECT) {
+                LOG.warnf("La respuesta de Wolkvox no es un objeto JSON (empieza con %s, %d bytes). Inicio: %s",
+                        primero, Files.size(json), inicio(json));
                 throw new FuenteDatosException("Wolkvox no respondió con datos de exporte. Inténtalo de nuevo en unos minutos.");
             }
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String campo = p.currentName();
                 JsonToken valor = p.nextToken();
+                e.campos.add(campo);
                 switch (campo) {
                     case "records" -> {
+                        e.tipoRecords = String.valueOf(valor);
                         if (valor == JsonToken.START_ARRAY) {
                             e.conRegistros = true;
                             while (p.nextToken() == JsonToken.START_OBJECT) {
@@ -84,9 +97,13 @@ public final class ConversionExporte {
                 }
             }
         } catch (JsonProcessingException ex) {
+            LOG.warnf("La respuesta de Wolkvox no es JSON válido (%d bytes): %s. Inicio: %s",
+                    Files.size(json), ex.getOriginalMessage(), inicio(json));
             throw new FuenteDatosException("Wolkvox respondió algo que no es un exporte válido. Inténtalo de nuevo en unos minutos.", ex);
         }
         if (!e.conRegistros) {
+            LOG.warnf("La respuesta de Wolkvox no trae la lista 'records'. Campos recibidos: %s; records=%s; code=%s; mensaje=%s",
+                    e.campos, e.tipoRecords == null ? "no viene" : e.tipoRecords, e.code, Textos.recortar(e.mensaje, 300));
             throw new FuenteDatosException("Wolkvox no entregó registros" + (e.code == null ? "" : " (código " + e.code + ")")
                     + (e.mensaje == null ? "." : ": " + Textos.recortar(e.mensaje, 200)));
         }
@@ -160,4 +177,18 @@ public final class ConversionExporte {
         }
     }
 
+
+    /**
+     * Los primeros caracteres de una respuesta que NO es un exporte (por ejemplo una página de error
+     * de un proxy), para el log. Solo se usa cuando no se pudo leer como exporte.
+     */
+    private static String inicio(Path json) {
+        try (Reader r = Files.newBufferedReader(json, StandardCharsets.UTF_8)) {
+            char[] b = new char[300];
+            int n = r.read(b);
+            return n <= 0 ? "(vacía)" : new String(b, 0, n).replaceAll("\\s+", " ");
+        } catch (IOException | RuntimeException ex) {
+            return "(no se pudo leer: " + ex.getClass().getSimpleName() + ")";
+        }
+    }
 }

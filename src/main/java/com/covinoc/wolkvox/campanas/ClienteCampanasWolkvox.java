@@ -77,7 +77,16 @@ public class ClienteCampanasWolkvox {
             throws FuenteDatosException, InterruptedException {
         String id = validarId(campaignId);
         URI uri = uri(servidor, "campaign.php?api=campaign_15&campaign_id=" + id);
+        long inicio = System.nanoTime();
         HttpResponse<Path> r = enviar(uri, token, HttpResponse.BodyHandlers.ofFile(destino), "el exporte de la campaña " + id);
+        long bytes;
+        try {
+            bytes = Files.size(destino);
+        } catch (IOException e) {
+            bytes = -1;
+        }
+        LOG.infof("Exporte de la campaña %s: Wolkvox respondió HTTP %d en %.1f s, %d bytes, tipo %s", id, r.statusCode(),
+                (System.nanoTime() - inicio) / 1e9, bytes, r.headers().firstValue("Content-Type").orElse("(sin tipo)"));
         if (r.statusCode() != 200) {
             String cuerpo;
             try {
@@ -116,6 +125,7 @@ public class ClienteCampanasWolkvox {
             LOG.infof("Consultando %s en Wolkvox: %s", que, uri);
             return conector.http().send(request, manejador);
         } catch (IOException e) {
+            LOG.warnf("No se pudo consultar %s en Wolkvox (%s): %s: %s", que, uri, e.getClass().getName(), e.getMessage());
             throw new FuenteDatosException(ErroresRed.describir(e, "Wolkvox", uri, timeout,
                     "Revisa el servidor de Wolkvox de la operación."), e);
         } finally {
