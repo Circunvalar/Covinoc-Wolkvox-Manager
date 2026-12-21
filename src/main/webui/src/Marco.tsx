@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
-import { ActionIcon, Box, Button, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { IconBell, IconChevronDown, IconKey, IconLogout, IconMoon, IconPlus, IconSettings, IconSun, IconUsers } from '@tabler/icons-react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { ActionIcon, Avatar, Box, Button, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
+import { IconBell, IconChevronDown, IconKey, IconLogout, IconMoon, IconPlus, IconSun, IconUsers } from '@tabler/icons-react';
+import { Link, Outlet, useLocation } from 'react-router';
 import { Cargando, CajaError } from './componentes/Mensajes';
 import { CambiarClave } from './paginas/CambiarClave';
 import { cerrarSesion, useSesion } from './sesion';
@@ -11,6 +11,7 @@ export function Marco() {
   const sesion = useSesion();
   const ubicacion = useLocation();
   const enConfiguracion = ubicacion.pathname.startsWith('/configuracion');
+  const enOtra = ['/usuarios', '/clave'].some((r) => ubicacion.pathname.startsWith(r));
 
   let contenido = <Outlet />;
   if (sesion.isPending) contenido = <Cargando />;
@@ -20,21 +21,27 @@ export function Marco() {
   return (
     <>
       <Box component="header" className="barra">
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Link to="/" className="barra-marca">
-            <img src="/img/icono.svg" alt="" width={28} height={28} />
-            <span>Covinoc Wolkvox Manager</span>
-          </Link>
-          <Group gap="xs" wrap="nowrap">
-            <Button component={NavLink} to="/" variant={!enConfiguracion ? 'light' : 'subtle'} size="sm">Operaciones</Button>
-            <Button component={NavLink} to="/configuracion" variant={enConfiguracion ? 'light' : 'subtle'} size="sm"
-              leftSection={<IconSettings size={16} />}>Configuración</Button>
-            <Button component={Link} to="/nueva" size="sm" leftSection={<IconPlus size={16} />}>Nueva operación</Button>
-            <Notificaciones />
-            <BotonTema />
-            <MenuSesion />
+        <Container size="xl" h="100%">
+          <Group h="100%" justify="space-between" wrap="nowrap" gap="md">
+            <Group h="100%" gap="md" wrap="nowrap">
+              <Link to="/" className="barra-marca">
+                <img src="/img/icono.svg" alt="" width={28} height={28} />
+                <span className="solo-ancho">Covinoc Wolkvox <small>Manager</small></span>
+              </Link>
+              <nav className="pestanas" aria-label="Secciones">
+                <Link to="/" className="pestana" aria-current={!enConfiguracion && !enOtra ? 'page' : undefined}>Operaciones</Link>
+                <Link to="/configuracion" className="pestana" aria-current={enConfiguracion ? 'page' : undefined}>Configuración</Link>
+              </nav>
+            </Group>
+            <Group gap={6} wrap="nowrap">
+              <Button component={Link} to="/nueva" size="sm" radius="xl" className="solo-ancho" leftSection={<IconPlus size={16} />}>Nueva operación</Button>
+              <ActionIcon component={Link} to="/nueva" size="lg" radius="xl" className="solo-movil" aria-label="Nueva operación"><IconPlus size={18} /></ActionIcon>
+              <Notificaciones />
+              <BotonTema />
+              <MenuSesion />
+            </Group>
           </Group>
-        </Group>
+        </Container>
       </Box>
       <Container component="main" size="xl" py="lg">
         {sesion.isError && <CajaError error={sesion.error} />}
@@ -48,7 +55,7 @@ export function Marco() {
 function Notificaciones() {
   return (
     <Tooltip label="Aquí llegarán los avisos de desconexiones para revisar (próximamente)" multiline w={240}>
-      <Indicator disabled color="red" size={8}>
+      <Indicator disabled color="red" size={8} className="solo-ancho">
         <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Notificaciones (próximamente)">
           <IconBell size={18} />
         </ActionIcon>
@@ -78,9 +85,10 @@ function MenuSesion() {
     <Menu position="bottom-end" width={220}>
       <Menu.Target>
         <UnstyledButton aria-label="Opciones de la sesión">
-          <Group gap={4} wrap="nowrap">
-            <Text size="sm" fw={600} maw={160} truncate title={s.usuario ?? ''}>{s.nombre}</Text>
-            <IconChevronDown size={14} />
+          <Group gap={8} wrap="nowrap">
+            <Avatar size={30} radius="xl" color="cobalto" variant="light">{(s.nombre || "?").slice(0, 1).toUpperCase()}</Avatar>
+            <Text size="sm" fw={550} maw={160} className="solo-ancho" truncate title={s.usuario ?? ''}>{s.nombre}</Text>
+            <IconChevronDown size={14} className="solo-ancho" />
           </Group>
         </UnstyledButton>
       </Menu.Target>

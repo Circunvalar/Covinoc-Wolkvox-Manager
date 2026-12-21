@@ -119,7 +119,7 @@ export function Exportes() {
               </Text>
               {hechas < lista.length && <Text size="sm" c="dimmed">{lista.length - hechas} pendiente(s)</Text>}
             </Group>
-            <Progress value={(hechas / lista.length) * 100} color="teal" aria-label="Campañas exportadas hoy" />
+            <Progress value={(hechas / lista.length) * 100} color="var(--color-division)" size={6} radius="xl" aria-label="Campañas exportadas hoy" />
           </div>
           <Tabla columnas={['ID', 'Campaña', 'Tipo', 'Exporte de hoy', '']}>
             {lista.map((c) => (

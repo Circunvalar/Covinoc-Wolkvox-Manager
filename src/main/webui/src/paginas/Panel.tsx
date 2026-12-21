@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Anchor, Badge, Button, Card, Group, Paper, Progress, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Button, Card, Group, Progress, Stack, Text, Title } from '@mantine/core';
 import { IconDownload, IconPlayerPlay, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -9,6 +9,7 @@ import { aviso } from '../componentes/avisos';
 import { CajaError, Cargando, InsigniaActiva, InsigniaEstado } from '../componentes/Mensajes';
 import { Datos, Encabezado } from '../componentes/Pagina';
 import { fechaHora, hora } from '../lib/formato';
+import { useSesion } from '../sesion';
 import { ResultadoReporte } from './operacion/alertas/ResultadoReporte';
 
 /** Panel principal: las operaciones agrupadas por división, con sus campañas y sus alertas. */
@@ -47,49 +48,98 @@ export function Panel() {
     );
   }
 
-  const totalCampanas = operaciones.reduce((s, o) => s + o.campanas.total, 0);
-  const exportadas = operaciones.reduce((s, o) => s + o.campanas.exportadasHoy, 0);
-  const alertasActivas = operaciones.filter((o) => o.activa).length;
+  const ordenadas = ordenar(operaciones);
 
   return (
-    <Stack gap="lg">
-      {encabezado}
-      <div className="grilla-cifras">
-        <Cifra titulo="Operaciones" valor={operaciones.length} />
-        <Cifra titulo="Campañas registradas" valor={totalCampanas} />
-        <Cifra titulo="Exportadas hoy" valor={`${exportadas} / ${totalCampanas}`}
-          progreso={totalCampanas ? (exportadas / totalCampanas) * 100 : 0} />
-        <Cifra titulo="Con alertas activas" valor={`${alertasActivas} / ${operaciones.length}`} />
-      </div>
+    <Stack gap={40}>
+      <Jornada operaciones={ordenadas} />
       {resultado && <ResultadoReporte r={resultado} />}
+      <div className="columnas-division">
       {[...DIVISIONES, null].map((division) => {
-        const lista = operaciones.filter((o) => (o.division ?? null) === division);
+        const lista = ordenadas.filter((o) => (o.division ?? null) === division);
         if (!lista.length) return null;
         return (
-          <Stack key={division ?? 'sin'} gap="sm">
-            <Group gap="sm" align="baseline">
+          <Stack key={division ?? 'sin'} gap="md" className={claseDivision(division)}>
+            <div className="titulo-division">
               <Title order={2}>{division ?? 'Sin división'}</Title>
               <Text c="dimmed" size="sm">
-                {division ? `${lista.length} operación(es)` : 'Elige su división en "Datos de la operación"'}
+                {division ? (lista.length === 1 ? '1 operación' : `${lista.length} operaciones`) : 'Elige su división en "Datos de la operación"'}
               </Text>
-            </Group>
+            </div>
             <div className="grilla-tarjetas">
               {lista.map((op) => <TarjetaOperacion key={op.id} op={op} alGenerar={setResultado} />)}
             </div>
           </Stack>
         );
       })}
+      </div>
     </Stack>
   );
 }
 
-function Cifra({ titulo, valor, progreso }: { titulo: string; valor: string | number; progreso?: number }) {
+export function claseDivision(division: string | null | undefined) {
+  return `division-${(division ?? 'ninguna').toLowerCase()}`;
+}
+
+function ordenar(lista: Operacion[]) {
+  const posicion = (o: Operacion) => (o.division ? DIVISIONES.indexOf(o.division) : DIVISIONES.length);
+  return [...lista].sort((x, y) => posicion(x) - posicion(y) || x.nombre.localeCompare(y.nombre, 'es'));
+}
+
+function saludo(fecha = new Date()) {
+  const h = fecha.getHours();
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+}
+
+/**
+ * Lo primero que se ve: cómo va el día. Cada cuadro es una campaña (lleno = ya se exportó hoy),
+ * agrupadas por operación y pintadas con el color de su división.
+ */
+function Jornada({ operaciones }: { operaciones: Operacion[] }) {
+  const { data: sesion } = useSesion();
+  const total = operaciones.reduce((s, o) => s + o.campanas.total, 0);
+  const exportadas = operaciones.reduce((s, o) => s + o.campanas.exportadasHoy, 0);
+  const activas = operaciones.filter((o) => o.activa).length;
+  const nombre = sesion?.nombre ? `, ${sesion.nombre.split(' ')[0]}` : '';
+  const hoy = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+
+  let estado: string;
+  if (!total) estado = 'Todavía no hay campañas registradas: agrégalas en cada operación para exportarlas.';
+  else if (exportadas === total) estado = `Las ${total} campañas de hoy ya están exportadas.`;
+  else if (exportadas === 0) estado = `Ninguna de las ${total} campañas se ha exportado hoy.`;
+  else estado = `Van ${exportadas} de ${total} campañas exportadas hoy.`;
+  const divisiones = [...new Set(operaciones.map((o) => o.division ?? null))];
+
   return (
-    <Paper withBorder p="md" radius="md">
-      <Text size="xs" c="dimmed" tt="uppercase" fw={700}>{titulo}</Text>
-      <Text fz={28} fw={700} lh={1.2}>{valor}</Text>
-      {progreso !== undefined && <Progress value={progreso} mt="xs" size="sm" color="teal" aria-label={titulo} />}
-    </Paper>
+    <section aria-label="Resumen del día">
+      <h1 className="saludo">{saludo()}{nombre}. {estado}</h1>
+      <p className="saludo-detalle">
+        Hoy es {hoy}. {activas === 0 ? 'Ninguna operación tiene las alertas encendidas.'
+          : `${activas} de ${operaciones.length} ${operaciones.length === 1 ? 'operación tiene' : 'operaciones tienen'} las alertas a Teams encendidas.`}
+      </p>
+      {total > 0 && (
+        <>
+          <div className="jornada">
+            {operaciones.filter((o) => o.campanas.total > 0).map((o) => (
+              <Link key={o.id} to={`/operacion/${o.id}/exportes`} className={`jornada-grupo ${claseDivision(o.division)}`}
+                aria-label={`${o.nombre}: ${o.campanas.exportadasHoy} de ${o.campanas.total} campañas exportadas hoy`}
+                title={`${o.nombre}: ${o.campanas.exportadasHoy} de ${o.campanas.total} exportadas`}>
+                <span className="jornada-celdas">
+                  {Array.from({ length: o.campanas.total }, (_, i) => (
+                    <span key={i} className={i < o.campanas.exportadasHoy ? 'jornada-celda hecha' : 'jornada-celda'} />
+                  ))}
+                </span>
+                <span className="jornada-nombre">{o.nombre}</span>
+              </Link>
+            ))}
+          </div>
+          <div className="leyenda">
+            {divisiones.map((d) => <span key={d ?? 'sin'} className={claseDivision(d)}><i />{d ?? 'Sin división'}: exportada</span>)}
+            <span><i />Pendiente</span>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -120,22 +170,25 @@ function TarjetaOperacion({ op, alGenerar }: { op: Operacion; alGenerar: (r: Res
   const { total, exportadasHoy } = op.campanas;
 
   return (
-    <Card withBorder padding="lg" radius="md">
-      <Stack gap="sm">
+    <Card withBorder padding="lg" radius="lg" className={`tarjeta-operacion ${claseDivision(op.division)}`}>
+      <Stack gap="md">
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Anchor component={Link} to={`/operacion/${op.id}`} fw={700} fz="lg" lh={1.3}>{op.nombre}</Anchor>
           <InsigniaActiva activa={op.activa} />
         </Group>
-        {op.division && <Text size="xs" c="dimmed">{op.division}{op.vehiculo ? ` · ${op.vehiculo}` : ''} · servidor {op.servidorWolkvox}</Text>}
+        <div className="operacion-meta">
+          <span>Servidor <b>{op.servidorWolkvox}</b></span>
+          {op.vehiculo && <span>Vehículo <b>{op.vehiculo}</b></span>}
+        </div>
 
         <div>
           <Group justify="space-between" mb={4}>
             <Text size="sm" fw={600}>Exportes de hoy</Text>
-            <Text size="sm" c={total && exportadasHoy === total ? 'teal' : 'dimmed'}>
+            <Text size="sm" c="dimmed">
               {total ? `${exportadasHoy} de ${total} campañas` : 'Sin campañas registradas'}
             </Text>
           </Group>
-          <Progress value={total ? (exportadasHoy / total) * 100 : 0} color="teal" size="sm" aria-label="Exportes de hoy" />
+          <Progress value={total ? (exportadasHoy / total) * 100 : 0} color="var(--color-division)" size={6} radius="xl" aria-label="Exportes de hoy" />
         </div>
 
         <Datos filas={[
@@ -149,14 +202,14 @@ function TarjetaOperacion({ op, alGenerar }: { op: Operacion; alGenerar: (r: Res
 
         {ultimo?.estado === 'ERROR' && ultimo.motivoError && <Text size="sm" c="red">{ultimo.motivoError}</Text>}
         {pendientes.length > 0 && (
-          <Group gap={6}>{pendientes.map((p) => <Badge key={p} color="yellow" variant="light" size="sm">{p}</Badge>)}</Group>
+          <ul className="pendientes" aria-label="Pendiente para las alertas">{pendientes.map((p) => <li key={p}>{p}</li>)}</ul>
         )}
 
         <Group gap="xs" mt="xs">
-          <Button component={Link} to={`/operacion/${op.id}`} size="xs">Abrir</Button>
-          <Button component={Link} to={`/operacion/${op.id}/exportes`} size="xs" variant="light"
+          <Button component={Link} to={`/operacion/${op.id}`} size="xs" radius="xl">Abrir</Button>
+          <Button component={Link} to={`/operacion/${op.id}/exportes`} size="xs" radius="xl" variant="light"
             leftSection={<IconDownload size={14} />}>Exportes</Button>
-          <Button size="xs" variant="default" leftSection={<IconPlayerPlay size={14} />}
+          <Button size="xs" radius="xl" variant="default" leftSection={<IconPlayerPlay size={14} />}
             loading={generar.isPending} onClick={() => generar.mutate()}>Reporte de alertas</Button>
         </Group>
       </Stack>

@@ -1,9 +1,10 @@
+import '@fontsource-variable/onest';
 import '@mantine/core/styles.css';
 import 'virtual:variables-tema.css';
 import './estilos/app.css';
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Card, Center, Group, MantineProvider, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Center, MantineProvider, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Mensaje } from './componentes/Mensajes';
 import { tema } from './tema';
 
@@ -57,25 +58,29 @@ function InicioSesion() {
   };
 
   return (
-    <Center mih="100vh" p="md">
-      <Card withBorder padding="xl" radius="md" w={400} maw="100%">
-        <form onSubmit={entrar} noValidate>
-          <Stack>
-            <Group gap="sm" wrap="nowrap">
-              <img src="/img/icono.svg" alt="" width={40} height={40} />
-              <Title order={2} fz="h3">Covinoc Wolkvox Manager</Title>
-            </Group>
-            <TextInput label="Usuario" autoComplete="username" autoCapitalize="none" maxLength={60} required data-autofocus autoFocus
+    <div className="entrada">
+      <section className="entrada-lado" aria-hidden="true">
+        <img src="/img/icono.svg" alt="" width={44} height={44} />
+        <p className="entrada-lema">Exportes de campañas y alertas de Wolkvox para el equipo de Workforce.</p>
+      </section>
+      <Center p="xl">
+        <form onSubmit={entrar} noValidate className="entrada-formulario">
+          <Stack gap="lg">
+            <Stack gap={4}>
+              <Title order={1} fz="h2">Covinoc Wolkvox Manager</Title>
+              <Text c="dimmed" size="sm">Entra con el usuario que te dio el administrador.</Text>
+            </Stack>
+            <TextInput label="Usuario" size="md" autoComplete="username" autoCapitalize="none" maxLength={60} required data-autofocus autoFocus
               value={usuario} onChange={(e) => setUsuario(e.currentTarget.value)} />
-            <PasswordInput label="Clave" autoComplete="current-password" maxLength={200} required
+            <PasswordInput label="Clave" size="md" autoComplete="current-password" maxLength={200} required
               value={clave} onChange={(e) => setClave(e.currentTarget.value)} />
             {mensaje && <Mensaje tipo="error" titulo={mensaje} />}
-            <Button type="submit" loading={entrando}>Entrar</Button>
+            <Button type="submit" size="md" radius="xl" loading={entrando}>Entrar</Button>
             <Text size="sm" c="dimmed">Si no tienes usuario, pídeselo al administrador de la aplicación.</Text>
           </Stack>
         </form>
-      </Card>
-    </Center>
+      </Center>
+    </div>
   );
 }
 

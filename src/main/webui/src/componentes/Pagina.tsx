@@ -21,7 +21,7 @@ export function Seccion({ titulo, descripcion, acciones, children }: {
   titulo?: ReactNode; descripcion?: ReactNode; acciones?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <Card withBorder padding="lg" radius="md">
+    <Card withBorder padding="lg" radius="lg">
       <Stack gap="md">
         {(titulo || acciones) && (
           <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">

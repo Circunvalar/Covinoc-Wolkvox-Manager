@@ -1,4 +1,4 @@
-import { Anchor, Badge, Card, Group, NavLink as EnlaceMenu, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Badge, Card, Group, NavLink as EnlaceMenu, Stack, Title } from '@mantine/core';
 import { IconArrowLeft, IconBell, IconDownload, IconListDetails, IconSettings, IconUpload } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { Link, Outlet, useLocation, useParams } from 'react-router';
 import { api } from '../../api/cliente';
 import type { Operacion } from '../../api/tipos';
 import { CajaError, Cargando, InsigniaActiva } from '../../componentes/Mensajes';
+import { claseDivision } from '../Panel';
 import type { ContextoOperacion } from './contexto';
 
 /** Enlace del menú lateral, marcado cuando es la pantalla abierta. */
@@ -50,23 +51,23 @@ export function MarcoOperacion() {
   const contexto: ContextoOperacion = { op };
 
   return (
-    <Stack gap="md">
+    <Stack gap="md" className={claseDivision(op.division)}>
       <Anchor component={Link} to="/" size="sm"><Group gap={4}><IconArrowLeft size={14} />Operaciones</Group></Anchor>
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <Stack gap={4}>
-          <Group gap="sm">
-            <Title order={1}>{op.nombre}</Title>
-            {op.division && <Badge variant="outline">{op.division}</Badge>}
-            <InsigniaActiva activa={op.activa} />
-          </Group>
-          <Text size="sm" c="dimmed">
-            Servidor {op.servidorWolkvox} · token {op.tokenOculto}{op.vehiculo ? ` · vehículo ${op.vehiculo}` : ''}
-          </Text>
-        </Stack>
-      </Group>
+      <Stack gap={8}>
+        <Group gap="sm" align="center">
+          <Title order={1}>{op.nombre}</Title>
+          <InsigniaActiva activa={op.activa} />
+        </Group>
+        <div className="operacion-meta">
+          <span className="titulo-division">{op.division ?? 'Sin división'}</span>
+          <span>Servidor <b>{op.servidorWolkvox}</b></span>
+          <span>Token <b>{op.tokenOculto}</b></span>
+          {op.vehiculo && <span>Vehículo <b>{op.vehiculo}</b></span>}
+        </div>
+      </Stack>
 
-      <Group align="flex-start" gap="lg" wrap="nowrap">
-        <Card withBorder padding="xs" w={250} miw={250} radius="md" className="pegajoso" component="nav" aria-label="Apartados de la operación">
+      <Group align="flex-start" gap="lg" wrap="nowrap" className="diseno-operacion">
+        <Card withBorder padding="xs" w={250} miw={250} radius="lg" className="pegajoso menu-operacion" component="nav" aria-label="Apartados de la operación">
           <Apartado to={`${base}/campanas`} label="Campañas"
             leftSection={<IconListDetails size={18} />} rightSection={<Badge size="sm" variant="light">{total}</Badge>} />
           <Apartado to={`${base}/exportes`} label="Exportes"

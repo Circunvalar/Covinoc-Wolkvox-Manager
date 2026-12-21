@@ -6,7 +6,7 @@ import type { EstadoReporte, ResultadoExporte } from '../api/tipos';
 
 export type TipoMensaje = 'exito' | 'aviso' | 'error' | 'info';
 
-const COLORES: Record<TipoMensaje, string> = { exito: 'teal', aviso: 'yellow', error: 'red', info: 'marca' };
+const COLORES: Record<TipoMensaje, string> = { exito: 'teal', aviso: 'yellow', error: 'red', info: 'cobalto' };
 const ICONOS: Record<TipoMensaje, ReactNode> = {
   exito: <IconCircleCheck size={18} />,
   aviso: <IconAlertTriangle size={18} />,
