@@ -210,7 +210,7 @@ public class ServicioReporte {
             avisarExceptuadas(aplicadas.exceptuadas(), advertencias);
 
             // 3c. Desconexiones: planta del día (Login - Logout) contra este mismo tiempo real
-            revisarDesconexiones(op, token, agentes, cap, advertencias, problemas);
+            List<Infraccion> desconectados = revisarDesconexiones(op, token, agentes, cap, advertencias, problemas);
 
             // 4. Acumulado del día + Excel
             List<AlertaRegistrada> dia = acumulado.registrar(op.id(), inicio, origen, op.perfil(), infracciones);
@@ -226,7 +226,9 @@ public class ServicioReporte {
 
             // 5. Alertas: en Teams solo los agentes que están en la planta activa (la base);
             //    los demás quedan en el registro del día, el Excel y el resumen de la campaña.
-            List<Infraccion> notificables = infracciones.stream().filter(i -> i.asignacion() != null).toList();
+            List<Infraccion> notificables = new ArrayList<>(infracciones.stream().filter(i -> i.asignacion() != null).toList());
+            // Las desconexiones van en su bloque aparte de la tarjeta (no cuentan como alertas de tiempo)
+            notificables.addAll(desconectados.stream().filter(i -> i.asignacion() != null).toList());
             ResumenAlertas resumen = new ResumenAlertas(op.nombre(), inicio, origen, notificables, excelNombre,
                     op.skills().seleccionadas(), dia.size(),
                     (int) dia.stream().map(AlertaRegistrada::idAgente).distinct().count());
@@ -299,19 +301,26 @@ public class ServicioReporte {
                 + (exceptuadas.size() > 30 ? " y " + (exceptuadas.size() - 30) + " más" : "") + ".");
     }
 
-    private void revisarDesconexiones(Instantanea op, String token, List<Agente> agentes, PlantaActiva cap,
-                                      List<String> advertencias, List<String> problemas) throws InterruptedException {
+    /** Devuelve las desconexiones que se notifican en este reporte. */
+    private List<Infraccion> revisarDesconexiones(Instantanea op, String token, List<Agente> agentes, PlantaActiva cap,
+                                                  List<String> advertencias, List<String> problemas) throws InterruptedException {
         try {
             ServicioDesconexiones.Revision r = desconexiones.revisar(op.id(), op.servidor(), token, agentes, cap, op.excepciones());
             if (r.nuevosAvisos() > 0) {
-                advertencias.add(r.nuevosAvisos() + " desconexión(es) larga(s) quedaron para revisar en la campana de avisos.");
+                advertencias.add(r.nuevosAvisos() + " desconexión(es) de 30 minutos o más pasaron a revisión en la campana de avisos.");
             }
+            long fuera = r.notificar().stream().filter(i -> i.asignacion() == null).count();
+            if (fuera > 0) {
+                advertencias.add(fuera + " agente(s) desconectado(s) no se notificaron porque no están en la planta activa.");
+            }
+            return r.notificar();
         } catch (AlertasException | ValidacionException e) {
             problemas.add("Desconexiones: " + e.getMessage());
         } catch (RuntimeException e) {
             LOG.errorf(e, "Error inesperado revisando desconexiones");
             problemas.add("Desconexiones: error inesperado (" + e.getClass().getSimpleName() + ").");
         }
+        return List.of();
     }
 
     private static void avisarFiltroSkills(FiltroSkills.Resultado filtro, List<String> advertencias) {

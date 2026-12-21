@@ -37,8 +37,8 @@ public record PlantillaTarjeta(
     public static final int MAX_FILAS_LIMITE = 100;
     public static final String TITULO_DESCONEXIONES = "🔌 Desconexiones";
     public static final String LINEA_DESCONEXION = "**{agente}** · desconectado desde las {desde} · lleva {transcurrido}";
-    /** Título de la tarjeta cuando solo trae desconexiones (al darle "Reportar" a una). */
-    public static final String TITULO_SOLO_DESCONEXIONES = "🔌 Agente desconectado";
+    /** Título de la tarjeta cuando un reporte solo trae desconexiones (sin alertas de tiempo). */
+    public static final String TITULO_SOLO_DESCONEXIONES = "🔌 Agentes desconectados";
 
     /** Para plantillas guardadas antes del bloque de desconexiones. */
     public PlantillaTarjeta(Modo modo, String titulo, ColorTexto colorTitulo, String subtitulo, String mensaje,

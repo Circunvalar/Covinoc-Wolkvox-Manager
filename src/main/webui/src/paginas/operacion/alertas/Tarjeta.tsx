@@ -230,15 +230,15 @@ function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTar
           <div>
             <Title order={4}>Desconexiones</Title>
             <Text size="sm" c="dimmed">
-              Bloque aparte que sale debajo de las alertas de tiempo de cada coordinador, cuando reportas una desconexión.
-              No muestra límite: solo desde qué hora está desconectado el agente y cuánto tiempo lleva.
+              Bloque aparte que sale debajo de las alertas de tiempo de cada coordinador, con los agentes desconectados
+              que se notifican en el reporte. No muestra límite: solo desde qué hora está desconectado y cuánto tiempo lleva.
             </Text>
           </div>
           {campo('tituloDesconexiones', 'Título del bloque')}
           {campo('lineaDesconexion', 'Texto de cada desconexión', 'Una línea por agente.', { max: 500 })}
           {chips(ayuda.variablesDesconexion, 'Variables de cada desconexión')}
-          {campo('tituloSoloDesconexiones', 'Título de la tarjeta al reportar una desconexión',
-            'Cuando le das "Reportar" a una desconexión, la tarjeta sale con este título, la operación, la fecha y la hora, sin conteo de alertas ni pie del Excel.')}
+          {campo('tituloSoloDesconexiones', 'Título cuando el reporte solo trae desconexiones',
+            'Si en un reporte no hay alertas de tiempo pero sí desconexiones, la tarjeta sale con este título, la operación, la fecha y la hora, sin conteo de alertas ni pie del Excel.')}
         </Stack>
       </Card>
       <Divider />

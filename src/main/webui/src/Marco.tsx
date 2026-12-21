@@ -71,13 +71,13 @@ function Notificaciones() {
       <Menu.Target>
         <Indicator disabled={lista.length === 0} color="red" size={16} label={lista.length > 99 ? '99+' : lista.length} offset={4}>
           <ActionIcon variant="subtle" color="gray" size="lg"
-            aria-label={lista.length ? `${lista.length} desconexión(es) por revisar` : 'Avisos de desconexión'}>
+            aria-label={lista.length ? `${lista.length} desconexión(es) en revisión` : 'Avisos de desconexión'}>
             <IconBell size={18} />
           </ActionIcon>
         </Indicator>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Label>Desconexiones por revisar hoy</Menu.Label>
+        <Menu.Label>Desconexiones en revisión</Menu.Label>
         {consulta.isError && <Menu.Item disabled>No se pudieron consultar los avisos.</Menu.Item>}
         {!consulta.isError && lista.length === 0 && <Menu.Item disabled>No hay avisos pendientes.</Menu.Item>}
         {[...porOperacion.values()].map((grupo) => (

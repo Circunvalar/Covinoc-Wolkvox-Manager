@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Badge, Button, Group, Stack, Table, Text, Textarea } from '@mantine/core';
-import { IconBrandTeams, IconShieldCheck } from '@tabler/icons-react';
+import { IconBan, IconShieldCheck } from '@tabler/icons-react';
 import { modals } from '@mantine/modals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, textoError } from '../../../api/cliente';
@@ -14,9 +14,9 @@ import { hora } from '../../../lib/formato';
 import { useOperacion } from '../contexto';
 
 const ESTADOS: Record<EstadoDesconexion, [string, string]> = {
-  PENDIENTE: ['Por revisar', 'orange'],
+  PENDIENTE: ['En revisión', 'orange'],
   APROBADA: ['Excepción aprobada', 'teal'],
-  REPORTADA: ['Reportada a Teams', 'cobalto'],
+  DENEGADA: ['Excepción denegada', 'red'],
 };
 
 /** Desconexiones largas de hoy y la decisión del analista sobre cada una. */
@@ -28,11 +28,11 @@ export function Desconexiones() {
     refetchInterval: 60_000,
   });
   return (
-    <Seccion titulo="Desconexiones de hoy"
-      descripcion="En cada reporte se compara la planta del día (reporte Login - Logout de Wolkvox) con los agentes conectados en tiempo real. Quien no está conectado y lleva 30 minutos o más desde su última salida queda aquí para revisar, una sola vez por desconexión. Puedes aprobar una excepción con su motivo o reportarlo a Teams etiquetando a su coordinador.">
+    <Seccion titulo="Desconexiones en revisión hoy"
+      descripcion="En cada reporte se compara la planta del día (reporte Login - Logout de Wolkvox) con los agentes conectados en tiempo real. Cada agente desconectado sale en la tarjeta de Teams, en su bloque de desconexiones. Cuando lleva 30 minutos o más, pasa a revisión (aquí y en la campana) y deja de notificarse hasta que lo revises. Si apruebas la excepción, no se vuelve a notificar en el día. Si la deniegas, se sigue notificando en cada reporte mientras siga desconectado. Si se reconecta y vuelve a desconectarse, es un caso nuevo.">
       {consulta.isPending && <Cargando />}
       {consulta.isError && <CajaError error={consulta.error} />}
-      {consulta.data && consulta.data.length === 0 && <Text size="sm" c="dimmed">No hay desconexiones largas hoy en esta operación.</Text>}
+      {consulta.data && consulta.data.length === 0 && <Text size="sm" c="dimmed">No hay desconexiones de 30 minutos o más hoy en esta operación.</Text>}
       {consulta.data && consulta.data.length > 0 && <ListaDesconexiones lista={consulta.data} />}
     </Seccion>
   );
@@ -49,14 +49,14 @@ function ListaDesconexiones({ lista }: { lista: Desconexion[] }) {
     cliente.invalidateQueries({ queryKey: ['desconexiones-pendientes'] }),
   ]);
 
-  const reportar = async (d: Desconexion) => {
-    if (!await confirmar('Reportar a Teams',
-      `Se enviará a Teams la desconexión de ${d.agenteNombre ?? d.agenteId} desde las ${hora(d.desde)}${d.coordinador ? `, etiquetando a ${d.coordinador}` : ''}.`,
-      { textoBoton: 'Reportar' })) return;
+  const denegar = async (d: Desconexion) => {
+    if (!await confirmar('Denegar excepción',
+      `${d.agenteNombre ?? d.agenteId} se seguirá notificando en cada reporte de hoy mientras siga desconectado${d.coordinador ? `, etiquetando a ${d.coordinador}` : ''}. No se envía nada en este momento: sale desde el siguiente reporte.`,
+      { textoBoton: 'Denegar', peligro: true })) return;
     setOcupado(d.id);
     try {
-      await api.post(`/operaciones/${op.id}/desconexiones/${d.id}/reportar`);
-      aviso('Desconexión reportada a Teams.', 'exito');
+      await api.post(`/operaciones/${op.id}/desconexiones/${d.id}/denegar`);
+      aviso('Excepción denegada. Se notificará desde el siguiente reporte.', 'exito');
     } catch (e) {
       aviso(textoError(e), 'error');
     } finally {
@@ -73,7 +73,7 @@ function ListaDesconexiones({ lista }: { lista: Desconexion[] }) {
           alAprobar={async (motivo) => {
             await api.post(`/operaciones/${op.id}/desconexiones/${d.id}/aprobar`, { motivo });
             modals.close(id);
-            aviso('Excepción aprobada. No se volverán a avisar sus desconexiones hoy.', 'exito');
+            aviso('Excepción aprobada. No se volverá a notificar hoy.', 'exito');
             await refrescar();
           }} />
       ),
@@ -99,8 +99,8 @@ function ListaDesconexiones({ lista }: { lista: Desconexion[] }) {
                 <Group gap="xs" wrap="nowrap" justify="flex-end">
                   <Button size="xs" variant="default" leftSection={<IconShieldCheck size={14} />} disabled={ocupado !== null}
                     onClick={() => aprobar(d)}>Aprobar excepción</Button>
-                  <Button size="xs" leftSection={<IconBrandTeams size={14} />} loading={ocupado === d.id} disabled={ocupado !== null && ocupado !== d.id}
-                    onClick={() => reportar(d)}>Reportar</Button>
+                  <Button size="xs" color="red" variant="light" leftSection={<IconBan size={14} />} loading={ocupado === d.id} disabled={ocupado !== null && ocupado !== d.id}
+                    onClick={() => denegar(d)}>Denegar excepción</Button>
                 </Group>
               )}
             </Table.Td>
@@ -119,8 +119,8 @@ function FormularioAprobar({ d, alAprobar, alCancelar }: {
   return (
     <Stack>
       <Text size="sm">
-        {d.agenteNombre ?? d.agenteId} está desconectado desde las {hora(d.desde)}. Al aprobar, no se reporta a Teams
-        y no se vuelven a avisar sus desconexiones por hoy.
+        {d.agenteNombre ?? d.agenteId} está desconectado desde las {hora(d.desde)}. Al aprobar, no se vuelve a notificar
+        en Teams ni a pasar a revisión por hoy.
       </Text>
       <Textarea label="Motivo" placeholder="Por qué se aprueba (queda en el registro)" autosize minRows={2} maxLength={300}
         value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} data-autofocus />

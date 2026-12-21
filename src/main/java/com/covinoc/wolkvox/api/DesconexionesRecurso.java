@@ -2,7 +2,6 @@ package com.covinoc.wolkvox.api;
 
 import com.covinoc.wolkvox.desconexiones.ServicioDesconexiones;
 import com.covinoc.wolkvox.desconexiones.ServicioDesconexiones.VistaDesconexion;
-import com.covinoc.wolkvox.error.AlertasException;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -37,9 +36,8 @@ public class DesconexionesRecurso {
     }
 
     @POST
-    @Path("/{desconexionId}/reportar")
-    public VistaDesconexion reportar(@PathParam("id") long id, @PathParam("desconexionId") long desconexionId)
-            throws AlertasException, InterruptedException {
-        return desconexiones.reportar(id, desconexionId);
+    @Path("/{desconexionId}/denegar")
+    public VistaDesconexion denegar(@PathParam("id") long id, @PathParam("desconexionId") long desconexionId) {
+        return desconexiones.denegar(id, desconexionId);
     }
 }

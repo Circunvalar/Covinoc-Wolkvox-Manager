@@ -402,7 +402,7 @@ export interface AgenteDelDia {
   documento: string | null;
 }
 
-export type EstadoDesconexion = 'PENDIENTE' | 'APROBADA' | 'REPORTADA';
+export type EstadoDesconexion = 'PENDIENTE' | 'APROBADA' | 'DENEGADA';
 
 export interface Desconexion {
   id: number;

@@ -4,26 +4,17 @@ import com.covinoc.wolkvox.config.ConfigAlertas;
 import com.covinoc.wolkvox.dominio.Agente;
 import com.covinoc.wolkvox.dominio.Asignacion;
 import com.covinoc.wolkvox.dominio.Infraccion;
-import com.covinoc.wolkvox.dominio.OrigenReporte;
 import com.covinoc.wolkvox.dominio.TipoRegla;
-import com.covinoc.wolkvox.error.AlertasException;
-import com.covinoc.wolkvox.error.EnCursoException;
 import com.covinoc.wolkvox.error.FuenteDatosException;
 import com.covinoc.wolkvox.error.NoEncontradoException;
 import com.covinoc.wolkvox.error.ValidacionException;
 import com.covinoc.wolkvox.excepciones.ExcepcionesActivas;
 import com.covinoc.wolkvox.excepciones.ServicioExcepciones;
-import com.covinoc.wolkvox.notificacion.FabricaNotificadores;
-import com.covinoc.wolkvox.notificacion.ResumenAlertas;
 import com.covinoc.wolkvox.persistencia.Desconexion;
 import com.covinoc.wolkvox.persistencia.Desconexion.Estado;
 import com.covinoc.wolkvox.persistencia.Operacion;
 import com.covinoc.wolkvox.planta.PlantaActiva;
-import com.covinoc.wolkvox.planta.ServicioPlanta;
 import com.covinoc.wolkvox.seguridad.Auditoria;
-import com.covinoc.wolkvox.seguridad.CifradoSecretos;
-import com.covinoc.wolkvox.tarjeta.PlantillaTarjeta;
-import com.covinoc.wolkvox.tarjeta.ServicioTarjeta;
 import com.covinoc.wolkvox.util.Textos;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -35,11 +26,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -61,7 +52,7 @@ public class ServicioDesconexiones {
     }
 
     /** Lo que dejó la revisión de desconexiones en un reporte. */
-    public record Revision(int desconectados, int nuevosAvisos, int exceptuados) {
+    public record Revision(int desconectados, int nuevosAvisos, int exceptuados, int enRevision, List<Infraccion> notificar) {
     }
 
     @Inject
@@ -69,18 +60,6 @@ public class ServicioDesconexiones {
 
     @Inject
     ServicioExcepciones excepciones;
-
-    @Inject
-    ServicioPlanta planta;
-
-    @Inject
-    ServicioTarjeta tarjetas;
-
-    @Inject
-    FabricaNotificadores notificadores;
-
-    @Inject
-    CifradoSecretos cifrado;
 
     @Inject
     Auditoria auditoria;
@@ -91,11 +70,17 @@ public class ServicioDesconexiones {
     @Inject
     Clock reloj;
 
-    private final Set<Long> reportando = ConcurrentHashMap.newKeySet();
-
     /**
      * Revisa las desconexiones dentro de un reporte. Usa el mismo tiempo real que las alertas, así
-     * todo corresponde al mismo momento.
+     * todo corresponde al mismo momento. Por cada agente de la planta del día que no está conectado:
+     * <ul>
+     *   <li>con excepción "no avisar desconexiones" de hoy: no se notifica;</li>
+     *   <li>menos del umbral (30 min): se notifica en este reporte;</li>
+     *   <li>al llegar al umbral: pasa a revisión (campana) y deja de notificarse mientras se revisa;</li>
+     *   <li>si el analista aprueba la excepción: no se notifica más en el día;</li>
+     *   <li>si la deniega: se notifica en cada reporte mientras siga desconectado.</li>
+     * </ul>
+     * Si se reconecta y vuelve a desconectarse, es un caso nuevo (otra hora de salida).
      */
     public Revision revisar(long operacionId, String servidor, String token, List<Agente> conectados, PlantaActiva cap,
                             ExcepcionesActivas activas) throws FuenteDatosException, InterruptedException {
@@ -103,27 +88,49 @@ public class ServicioDesconexiones {
         List<SesionDia> plantaDelDia = sesiones.delDia(servidor, token, ahora.toLocalDate(), ahora);
         Set<String> ids = conectados.stream().map(a -> a.id().trim()).collect(Collectors.toSet());
         List<DetectorDesconexiones.Desconectado> desconectados = DetectorDesconexiones.detectar(plantaDelDia, ids, ahora);
+        Map<String, Estado> casos = QuarkusTransaction.requiringNew().call(() -> {
+            Map<String, Estado> m = new HashMap<>();
+            Desconexion.delDia(operacionId, ahora.toLocalDate()).forEach(d -> m.put(caso(d.agenteId, d.desde), d.estado));
+            return m;
+        });
         int umbral = config.wolkvox().minutosDesconexion();
         int exceptuados = 0;
         int nuevos = 0;
+        int enRevision = 0;
+        List<Infraccion> notificar = new ArrayList<>();
         for (DetectorDesconexiones.Desconectado d : desconectados) {
-            if (d.minutos() < umbral) {
-                continue;
-            }
             SesionDia s = d.sesion();
             if (activas.excluidoDeDesconexiones(s.agenteId())) {
                 exceptuados++;
                 continue;
             }
-            String coordinador = cap.buscar(new Agente(s.agenteId(), s.nombre(), "", -1, null))
-                    .map(Asignacion::coordinador).map(c -> c.nombreVisible()).filter(c -> !c.isBlank()).orElse(null);
-            if (crearSiNoExiste(operacionId, s, coordinador, ahora, d.minutos())) {
-                nuevos++;
+            long segundos = Math.max(0, Duration.between(s.logout(), ahora).toSeconds());
+            Agente agente = new Agente(s.agenteId(), s.nombre(), "Desconectado", segundos, null);
+            Asignacion asignacion = cap.buscar(agente).orElse(null);
+            Estado estado = casos.get(caso(s.agenteId(), s.logout()));
+            if (estado == null && d.minutos() >= umbral) {
+                String coordinador = asignacion == null ? null
+                        : Textos.vacio(asignacion.coordinador().nombreVisible()) ? null : asignacion.coordinador().nombreVisible();
+                if (crearSiNoExiste(operacionId, s, coordinador, ahora, d.minutos())) {
+                    nuevos++;
+                }
+                estado = Estado.PENDIENTE;
             }
+            if (estado == Estado.PENDIENTE || estado == Estado.APROBADA) {
+                enRevision += estado == Estado.PENDIENTE ? 1 : 0;
+                continue;
+            }
+            // Menos del umbral, o excepción denegada: se notifica en este reporte
+            notificar.add(new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(s.logout()), segundos,
+                    umbral * 60L, asignacion));
         }
-        LOG.infof("Desconexiones: planta del día %d, conectados %d, desconectados %d, avisos nuevos %d, con excepción %d",
-                plantaDelDia.size(), ids.size(), desconectados.size(), nuevos, exceptuados);
-        return new Revision(desconectados.size(), nuevos, exceptuados);
+        LOG.infof("Desconexiones: planta del día %d, conectados %d, desconectados %d, a notificar %d, en revisión %d (nuevos %d), con excepción %d",
+                plantaDelDia.size(), ids.size(), desconectados.size(), notificar.size(), enRevision, nuevos, exceptuados);
+        return new Revision(desconectados.size(), nuevos, exceptuados, enRevision, notificar);
+    }
+
+    private static String caso(String agenteId, LocalDateTime desde) {
+        return agenteId.trim() + "|" + desde;
     }
 
     private boolean crearSiNoExiste(long operacionId, SesionDia s, String coordinador, LocalDateTime ahora, long minutos) {
@@ -187,46 +194,19 @@ public class ServicioDesconexiones {
         });
     }
 
-    /** Reportar: se envía a Teams mencionando al coordinador del agente. */
-    public VistaDesconexion reportar(long operacionId, long desconexionId) throws AlertasException, InterruptedException {
-        if (!reportando.add(desconexionId)) {
-            throw new EnCursoException("Esa desconexión ya se está reportando.");
-        }
-        try {
-            record Datos(Desconexion d, String operacion, boolean enviar, String webhook, PlantillaTarjeta plantilla) {
-            }
-            Datos datos = QuarkusTransaction.requiringNew().call(() -> {
-                Desconexion d = pendiente(operacionId, desconexionId);
-                Operacion op = Operacion.findById(operacionId);
-                return new Datos(d, op.nombre, op.enviarTeams, op.webhookCifrado, tarjetas.desdeJson(op.plantillaTarjeta));
-            });
-            if (!datos.enviar()) {
-                throw new ValidacionException("El envío a Teams está desactivado en esta operación. Actívalo en \"Envío y horario\".");
-            }
-            if (datos.webhook() == null) {
-                throw new ValidacionException("La operación no tiene enlace de Teams. Agrégalo en \"Envío y horario\".");
-            }
-            Desconexion d = datos.d();
-            LocalDateTime ahora = LocalDateTime.now(reloj);
-            long segundos = Math.max(0, Duration.between(d.desde, ahora).toSeconds());
-            Agente agente = new Agente(d.agenteId, d.agenteNombre, "Desconectado", segundos, null);
-            Asignacion asignacion = planta.cargar(operacionId).buscar(agente).orElse(null);
-            Infraccion infraccion = new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(d.desde),
-                    segundos, config.wolkvox().minutosDesconexion() * 60L, asignacion);
-            notificadores.teams(cifrado.descifrar(datos.webhook()), datos.plantilla())
-                    .notificar(new ResumenAlertas(datos.operacion(), ahora, OrigenReporte.MANUAL, List.of(infraccion), null));
-            return QuarkusTransaction.requiringNew().call(() -> {
-                Desconexion guardada = pendiente(operacionId, desconexionId);
-                guardada.estado = Estado.REPORTADA;
-                guardada.decididaPor = auditoria.usuario();
-                guardada.decididaEn = LocalDateTime.now(reloj);
-                auditoria.registrar("reportar-desconexion", "operacion=" + operacionId + " desconexion=" + guardada.id
-                        + " agente=" + guardada.agenteId + " coordinador=" + (asignacion == null ? "-" : asignacion.coordinador().nombreVisible()));
-                return vista(guardada, datos.operacion());
-            });
-        } finally {
-            reportando.remove(desconexionId);
-        }
+    /**
+     * Denegar la excepción: no se envía nada en este momento; desde el siguiente reporte el agente vuelve
+     * a notificarse en cada reporte mientras siga desconectado (esta misma desconexión).
+     */
+    public VistaDesconexion denegar(long operacionId, long desconexionId) {
+        return QuarkusTransaction.joiningExisting().call(() -> {
+            Desconexion d = pendiente(operacionId, desconexionId);
+            d.estado = Estado.DENEGADA;
+            d.decididaPor = auditoria.usuario();
+            d.decididaEn = LocalDateTime.now(reloj);
+            auditoria.registrar("denegar-desconexion", "operacion=" + operacionId + " desconexion=" + d.id + " agente=" + d.agenteId);
+            return vista(d, nombreOperacion(operacionId));
+        });
     }
 
     private Desconexion pendiente(long operacionId, long desconexionId) {
@@ -236,7 +216,7 @@ public class ServicioDesconexiones {
         }
         if (d.estado != Estado.PENDIENTE) {
             throw new ValidacionException("Esa desconexión ya se revisó (" + (d.estado == Estado.APROBADA ? "se aprobó una excepción"
-                    : "se reportó") + " por " + d.decididaPor + ").");
+                    : "se denegó la excepción") + " por " + d.decididaPor + ").");
         }
         return d;
     }

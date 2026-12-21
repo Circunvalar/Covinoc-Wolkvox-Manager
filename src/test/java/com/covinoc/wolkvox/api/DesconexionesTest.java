@@ -101,12 +101,17 @@ class DesconexionesTest {
 
     @Test
     @Order(1)
-    void creaLaOperacion() {
+    void creaLaOperacionConSuPlanta() throws Exception {
         String puerto = String.valueOf(simulado.getAddress().getPort());
         operacionId = pagina().body(Map.of("nombre", "Desconexiones Prueba", "division", "SEP", "vehiculo", "SUR",
                         "servidorWolkvox", puerto, "token", TOKEN, "webhookTeams", "http://localhost:" + puerto + "/teams",
                         "periodicidadMinutos", 30, "enviarTeams", true))
                 .post("/api/operaciones").then().statusCode(201).extract().<Integer>path("id").longValue();
+        given().header(FiltroPeticionesApi.CABECERA, FiltroPeticionesApi.VALOR)
+                .multiPart("archivo", "planta.xlsx", planta(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .multiPart("columnaId", "Documento").multiPart("columnaNombre", "Asesor")
+                .multiPart("columnaCoordinador", "Supervisor").multiPart("columnaCorreo", "Mail")
+                .post(ruta("/planta")).then().statusCode(200).body("agentes", equalTo(5));
     }
 
     @Test
@@ -124,65 +129,80 @@ class DesconexionesTest {
 
     @Test
     @Order(3)
-    void elReporteAplicaLaExcepcionYCreaAvisosSoloDeMasDe30Minutos() {
+    void menosDe30MinutosSeNotificaYDesde30PasaARevision() {
         pagina().post(ruta("/reportes")).then().statusCode(200)
                 .body("alertas", equalTo(0))
+                .body("notificaciones", equalTo(List.of("Teams")))
                 .body("advertencias", hasItem(containsString("excepciones del día: Agente Uno (1) (Break)")))
-                .body("advertencias", hasItem(containsString("2 desconexión(es)")));
+                .body("advertencias", hasItem(containsString("2 desconexión(es) de 30 minutos o más pasaron a revisión")));
         assertTrue(consultasLoginLogout.get(0).startsWith("api=agent_7&date_ini="), consultasLoginLogout.get(0));
+        assertEquals(1, recibidosTeams.size());
+        String tarjeta = recibidosTeams.get(0);
+        assertTrue(tarjeta.contains("🔌 Agentes desconectados"), tarjeta);
+        assertTrue(tarjeta.contains("AGENTE 1004") && tarjeta.contains("lleva 10 min"), "10 minutos: se notifica");
+        assertFalse(tarjeta.contains("AGENTE 1003") || tarjeta.contains("AGENTE 1005"), "en revisión: no se notifica");
+        assertTrue(tarjeta.contains("<at>Laura Coordinadora</at>"), "etiqueta al coordinador");
+        assertFalse(tarjeta.contains("Límite"), "la desconexión no muestra límite");
+
         given().get(ruta("/desconexiones")).then().statusCode(200)
-                .body("", hasSize(2))
                 .body("agenteId", equalTo(List.of("1003", "1005")))
-                .body("estado", equalTo(List.of("PENDIENTE", "PENDIENTE")));
+                .body("estado", equalTo(List.of("PENDIENTE", "PENDIENTE")))
+                .body("coordinador", equalTo(List.of("Laura Coordinadora", "Laura Coordinadora")));
         assertEquals(2, pendientesDeEstaOperacion());
-        assertTrue(recibidosTeams.isEmpty(), "las desconexiones no van a Teams sin la decisión del analista");
     }
 
     @Test
     @Order(4)
-    void elAvisoNoSeRepiteEnElSiguienteReporte() {
+    void enRevisionNoSeRepiteNiSeNotifica() {
         pagina().post(ruta("/reportes")).then().statusCode(200);
         given().get(ruta("/desconexiones")).then().body("", hasSize(2));
+        String tarjeta = recibidosTeams.get(1);
+        assertTrue(tarjeta.contains("AGENTE 1004"));
+        assertFalse(tarjeta.contains("AGENTE 1003") || tarjeta.contains("AGENTE 1005"), tarjeta);
     }
 
     @Test
     @Order(5)
-    void aprobarExcepcionPideMotivoYCreaLaExcepcion() {
+    void aprobarExcepcionPideMotivoYYaNoSeNotifica() {
         long id = idDe("1003");
         pagina().body(Map.of("motivo", "")).post(ruta("/desconexiones/" + id + "/aprobar")).then().statusCode(400);
-        pagina().body(Map.of("motivo", "Salió temprano con permiso")).post(ruta("/desconexiones/" + id + "/aprobar"))
+        pagina().body(Map.of("motivo", "Terminó su turno")).post(ruta("/desconexiones/" + id + "/aprobar"))
                 .then().statusCode(200)
                 .body("estado", equalTo("APROBADA"))
                 .body("decididaPor", equalTo("local (sin inicio de sesión)"));
         given().get(ruta("/excepciones")).then()
                 .body("find { it.tipo == 'EXCLUIR_DESCONEXIONES' }.agenteId", equalTo("1003"))
                 .body("find { it.tipo == 'EXCLUIR_DESCONEXIONES' }.desconexionId", equalTo((int) id));
-        assertTrue(recibidosTeams.isEmpty());
     }
 
     @Test
     @Order(6)
-    void reportarLoEnviaATeamsUnaSolaVez() {
+    void denegarNoEnviaNadaYDesdeElSiguienteReporteSeNotifica() {
         long id = idDe("1005");
-        pagina().post(ruta("/desconexiones/" + id + "/reportar")).then().statusCode(200).body("estado", equalTo("REPORTADA"));
-        assertEquals(1, recibidosTeams.size());
-        String tarjeta = recibidosTeams.get(0);
-        assertTrue(tarjeta.contains("desconectado desde las"), tarjeta);
-        assertTrue(tarjeta.contains("lleva 50 min") || tarjeta.contains("lleva 51 min"), tarjeta);
-        assertFalse(tarjeta.contains("Límite"), "la desconexión no muestra límite");
-        pagina().post(ruta("/desconexiones/" + id + "/reportar")).then().statusCode(400)
+        int antes = recibidosTeams.size();
+        pagina().post(ruta("/desconexiones/" + id + "/denegar")).then().statusCode(200).body("estado", equalTo("DENEGADA"));
+        assertEquals(antes, recibidosTeams.size(), "al denegar no se envía nada en ese momento");
+        pagina().post(ruta("/desconexiones/" + id + "/denegar")).then().statusCode(400)
                 .body("mensaje", containsString("ya se revisó"));
         assertEquals(0, pendientesDeEstaOperacion());
+
+        pagina().post(ruta("/reportes")).then().statusCode(200);
+        String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
+        assertTrue(tarjeta.contains("AGENTE 1005") && tarjeta.contains("lleva 50 min"), "denegada: se notifica");
+        assertTrue(tarjeta.contains("AGENTE 1004"));
+        assertFalse(tarjeta.contains("AGENTE 1003"), "aprobada: ya no se notifica");
     }
 
     @Test
     @Order(7)
-    void desactivarUnaExcepcionVuelveAAlertar() {
+    void desactivarUnaExcepcionVuelveAAlertarConLasDesconexionesDebajo() {
         long id = given().get(ruta("/excepciones")).then().extract()
                 .<Integer>path("find { it.tipo == 'AMPLIAR_LIMITE' }.id").longValue();
         pagina().post(ruta("/excepciones/" + id + "/desactivar")).then().statusCode(200).body("activa", equalTo(false));
         pagina().post(ruta("/reportes")).then().statusCode(200).body("alertas", equalTo(1));
-        // Las desconexiones ya revisadas no generan avisos nuevos
+        String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
+        assertTrue(tarjeta.contains("Agentes excediendo tiempos"), tarjeta);
+        assertTrue(tarjeta.indexOf("Break") < tarjeta.indexOf("🔌 Desconexiones"), "las desconexiones van debajo de los tiempos");
         assertEquals(0, pendientesDeEstaOperacion());
     }
 
@@ -192,6 +212,27 @@ class DesconexionesTest {
         given().get(ruta("/agentes-del-dia")).then().statusCode(200)
                 .body("", hasSize(5))
                 .body("agenteId", hasItem("1004"));
+    }
+
+    private static byte[] planta() throws Exception {
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook libro = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+             java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream()) {
+            var hoja = libro.createSheet();
+            String[] encabezado = {"Documento", "Asesor", "Supervisor", "Mail"};
+            var fila0 = hoja.createRow(0);
+            for (int c = 0; c < encabezado.length; c++) {
+                fila0.createCell(c).setCellValue(encabezado[c]);
+            }
+            for (int i = 1; i <= 5; i++) {
+                var fila = hoja.createRow(i);
+                fila.createCell(0).setCellValue("100" + i);
+                fila.createCell(1).setCellValue("Agente " + i);
+                fila.createCell(2).setCellValue("Laura Coordinadora");
+                fila.createCell(3).setCellValue("laura@empresa.com");
+            }
+            libro.write(salida);
+            return salida.toByteArray();
+        }
     }
 
     private static long idDe(String agente) {

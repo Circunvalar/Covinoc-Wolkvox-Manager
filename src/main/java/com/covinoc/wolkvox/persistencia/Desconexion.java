@@ -20,12 +20,12 @@ import java.util.List;
 public class Desconexion extends PanacheEntityBase {
 
     public enum Estado {
-        /** Esperando que un analista decida. No se repite ni se envía a Teams. */
+        /** En revisión: esperando que un analista decida. Mientras tanto no se notifica. */
         PENDIENTE,
-        /** El analista aprobó una excepción: no se reporta. */
+        /** El analista aprobó la excepción: no se notifica más en el día. */
         APROBADA,
-        /** El analista la reportó a Teams. */
-        REPORTADA
+        /** El analista denegó la excepción: se notifica en cada reporte mientras siga desconectado. */
+        DENEGADA
     }
 
     @Id

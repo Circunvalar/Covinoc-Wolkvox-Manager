@@ -59,7 +59,7 @@ class ServicioTarjetaTest {
         assertTrue(cuerpo.indexOf("aht_time", grupoJorge) < cuerpo.indexOf("🔌 Desconexiones", grupoJorge), "debajo de los tiempos");
         assertTrue(cuerpo.indexOf("🔌 Desconexiones", grupoJorge) < cuerpo.indexOf(linea), "en su bloque");
         assertEquals(1, cuerpo.split("🔌 Desconexiones", -1).length - 1, "solo en el grupo que tiene desconexiones");
-        assertTrue(cuerpo.contains("Agentes excediendo tiempos") && !cuerpo.contains("Agente desconectado"), "con alertas, el título normal");
+        assertTrue(cuerpo.contains("Agentes excediendo tiempos") && !cuerpo.contains("Agentes desconectados"), "con alertas, el título normal");
         assertTrue(cuerpo.contains("Excel con todas"), cuerpo);
     }
 
@@ -75,7 +75,7 @@ class ServicioTarjetaTest {
         assertFalse(cuerpo.contains("Límite"), cuerpo);
         assertFalse(cuerpo.contains("Exceso"), cuerpo);
         assertFalse(cuerpo.contains("00:30:00"), "no aparece el límite de 30 minutos");
-        assertTrue(cuerpo.contains("\"text\":\"🔌 Agente desconectado\""), "título propio");
+        assertTrue(cuerpo.contains("\"text\":\"🔌 Agentes desconectados\""), "título propio");
         assertTrue(cuerpo.contains("\"text\":\"Ventas · 2026-10-20 15:15\""), cuerpo);
         assertFalse(cuerpo.contains("Agentes excediendo tiempos"), cuerpo);
         assertFalse(cuerpo.contains("alerta(s) en este corte"), cuerpo);
