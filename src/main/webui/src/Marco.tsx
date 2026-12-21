@@ -1,8 +1,12 @@
 import { Suspense } from 'react';
-import { ActionIcon, Avatar, Box, Button, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
+import { ActionIcon, Avatar, Badge, Box, Button, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { IconBell, IconChevronDown, IconKey, IconLogout, IconMoon, IconPlus, IconSun, IconUsers } from '@tabler/icons-react';
 import { Link, Outlet, useLocation } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api/cliente';
+import type { Desconexion } from './api/tipos';
 import { Cargando, CajaError } from './componentes/Mensajes';
+import { hora } from './lib/formato';
 import { CambiarClave } from './paginas/CambiarClave';
 import { cerrarSesion, useSesion } from './sesion';
 
@@ -51,16 +55,43 @@ export function Marco() {
   );
 }
 
-/** Lugar reservado para los avisos de desconexiones (por construir). */
+/** Campana con los avisos de desconexión pendientes de hoy en todas las operaciones. */
 function Notificaciones() {
+  const consulta = useQuery({
+    queryKey: ['desconexiones-pendientes'],
+    queryFn: () => api.get<Desconexion[]>('/desconexiones/pendientes'),
+    refetchInterval: 60_000,
+  });
+  const lista = consulta.data ?? [];
+  const porOperacion = new Map<number, Desconexion[]>();
+  lista.forEach((d) => porOperacion.set(d.operacionId, [...(porOperacion.get(d.operacionId) ?? []), d]));
+
   return (
-    <Tooltip label="Aquí llegarán los avisos de desconexiones para revisar (próximamente)" multiline w={240}>
-      <Indicator disabled color="red" size={8} className="solo-ancho">
-        <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Notificaciones (próximamente)">
-          <IconBell size={18} />
-        </ActionIcon>
-      </Indicator>
-    </Tooltip>
+    <Menu position="bottom-end" width={320}>
+      <Menu.Target>
+        <Indicator disabled={lista.length === 0} color="red" size={16} label={lista.length > 99 ? '99+' : lista.length} offset={4}>
+          <ActionIcon variant="subtle" color="gray" size="lg"
+            aria-label={lista.length ? `${lista.length} desconexión(es) por revisar` : 'Avisos de desconexión'}>
+            <IconBell size={18} />
+          </ActionIcon>
+        </Indicator>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>Desconexiones por revisar hoy</Menu.Label>
+        {consulta.isError && <Menu.Item disabled>No se pudieron consultar los avisos.</Menu.Item>}
+        {!consulta.isError && lista.length === 0 && <Menu.Item disabled>No hay avisos pendientes.</Menu.Item>}
+        {[...porOperacion.values()].map((grupo) => (
+          <Menu.Item key={grupo[0].operacionId} component={Link} to={`/operacion/${grupo[0].operacionId}/alertas/desconexiones`}
+            leftSection={<Badge color="red" variant="light" size="sm">{grupo.length}</Badge>}>
+            <Text size="sm" fw={550} truncate>{grupo[0].operacion}</Text>
+            <Text size="xs" c="dimmed" truncate>
+              {grupo.slice(0, 3).map((d) => `${d.agenteNombre ?? d.agenteId} (${hora(d.desde)})`).join(', ')}
+              {grupo.length > 3 ? ` y ${grupo.length - 3} más` : ''}
+            </Text>
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 

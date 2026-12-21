@@ -363,3 +363,54 @@ export interface Usuario {
   creadoPor: string | null;
   ultimoIngreso: string | null;
 }
+
+// ---- Excepciones del día y desconexiones ----
+export type TipoExcepcion = 'AMPLIAR_LIMITE' | 'EXCLUIR_REGLA' | 'EXCLUIR_TIEMPOS' | 'EXCLUIR_DESCONEXIONES';
+
+export interface Excepcion {
+  id: number;
+  agenteId: string;
+  agenteNombre: string | null;
+  tipo: TipoExcepcion;
+  regla: string | null;
+  nuevoLimiteSeg: number | null;
+  motivo: string;
+  creadaPor: string;
+  creadaEn: string;
+  activa: boolean;
+  desactivadaPor: string | null;
+  desactivadaEn: string | null;
+  desconexionId: number | null;
+}
+
+export interface NuevaExcepcion {
+  agenteId: string;
+  agenteNombre: string | null;
+  tipo: TipoExcepcion | null;
+  regla: string | null;
+  nuevoLimiteMinutos: number | null;
+  motivo: string;
+}
+
+export interface AgenteDelDia {
+  agenteId: string;
+  nombre: string;
+  documento: string | null;
+}
+
+export type EstadoDesconexion = 'PENDIENTE' | 'APROBADA' | 'REPORTADA';
+
+export interface Desconexion {
+  id: number;
+  operacionId: number;
+  operacion: string;
+  agenteId: string;
+  agenteNombre: string | null;
+  coordinador: string | null;
+  desde: string;
+  minutos: number;
+  estado: EstadoDesconexion;
+  decididaPor: string | null;
+  decididaEn: string | null;
+  motivo: string | null;
+}

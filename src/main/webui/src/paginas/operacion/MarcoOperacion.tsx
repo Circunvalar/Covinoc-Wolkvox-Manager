@@ -25,6 +25,8 @@ const ALERTAS: [string, string][] = [
   ['perfiles', 'Perfiles'],
   ['tarjeta', 'Tarjeta de Teams'],
   ['reportes', 'Reportes'],
+  ['excepciones', 'Excepciones del día'],
+  ['desconexiones', 'Desconexiones'],
 ];
 
 /** Página de una operación: encabezado y menú de apartados a la izquierda. */
