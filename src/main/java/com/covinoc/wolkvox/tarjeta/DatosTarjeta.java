@@ -28,6 +28,8 @@ public final class DatosTarjeta {
     public static final Map<String, String> VARIABLES_GRUPO = variablesGrupo();
     /** Variables de cada alerta (dentro de "alertas"). */
     public static final Map<String, String> VARIABLES_ALERTA = variablesAlerta();
+    /** Variables de cada desconexión (dentro de "desconexiones"). */
+    public static final Map<String, String> VARIABLES_DESCONEXION = variablesDesconexion();
 
     /**
      * @param raiz      variables para la plantilla
@@ -42,12 +44,14 @@ public final class DatosTarjeta {
     public static Datos construir(ResumenAlertas resumen, int maxFilas, String textoSinCoordinador) {
         Map<String, String> menciones = new LinkedHashMap<>();
         Map<String, String> textoPorCorreo = new LinkedHashMap<>();
-        List<Infraccion> todas = resumen.infracciones();
+        // Las desconexiones van en un bloque aparte; "todas" son solo las alertas de tiempo
+        List<Infraccion> todas = resumen.infracciones().stream().filter(i -> i.tipo() != TipoRegla.DESCONEXION).toList();
+        List<Infraccion> desconexiones = resumen.infracciones().stream().filter(i -> i.tipo() == TipoRegla.DESCONEXION).toList();
 
         // Grupos por coordinador, en orden de mayor exceso; sin coordinador al final
         Map<String, List<Infraccion>> porCoordinador = new LinkedHashMap<>();
         List<Infraccion> sinCoordinador = new ArrayList<>();
-        for (Infraccion i : todas) {
+        for (Infraccion i : resumen.infracciones()) {
             i.coordinador().ifPresentOrElse(
                     c -> porCoordinador.computeIfAbsent(clave(c), k -> new ArrayList<>()).add(i),
                     () -> sinCoordinador.add(i));
@@ -59,26 +63,32 @@ public final class DatosTarjeta {
         List<Map<String, Object>> grupos = new ArrayList<>();
         int mostradas = 0;
         for (List<Infraccion> delGrupo : porCoordinador.values()) {
-            if (mostradas >= maxFilas) {
-                break;
-            }
             Contacto coord = delGrupo.get(0).coordinador().orElse(null);
+            String mencionCoord = mencion(coord, textoSinCoordinador, menciones, textoPorCorreo);
             List<Map<String, Object>> alertas = new ArrayList<>();
+            List<Map<String, Object>> desconectados = new ArrayList<>();
             for (Infraccion i : delGrupo) {
-                if (mostradas >= maxFilas) {
-                    break;
+                if (i.tipo() == TipoRegla.DESCONEXION) {
+                    desconectados.add(desconexion(i, mencionCoord));
+                } else if (mostradas < maxFilas) {
+                    alertas.add(alerta(i, mencionCoord));
+                    mostradas++;
                 }
-                alertas.add(alerta(i, mencion(i.coordinador().orElse(null), textoSinCoordinador, menciones, textoPorCorreo)));
-                mostradas++;
+            }
+            if (alertas.isEmpty() && desconectados.isEmpty()) {
+                continue;
             }
             Map<String, Object> grupo = new LinkedHashMap<>();
-            grupo.put("coordinador", mencion(coord, textoSinCoordinador, menciones, textoPorCorreo));
+            grupo.put("coordinador", mencionCoord);
             grupo.put("coordinador_nombre", coord == null ? textoSinCoordinador : coord.nombreVisible());
             grupo.put("coordinador_correo", coord == null ? "" : coord.correo());
             grupo.put("sin_coordinador", coord == null);
             grupo.put("cantidad", delGrupo.size());
             grupo.put("skills", skillsDe(delGrupo));
             grupo.put("alertas", alertas);
+            grupo.put("hay_alertas", !alertas.isEmpty());
+            grupo.put("desconexiones", desconectados);
+            grupo.put("hay_desconexiones", !desconectados.isEmpty());
             grupos.add(grupo);
         }
 
@@ -106,6 +116,14 @@ public final class DatosTarjeta {
         raiz.put("hay_mas", todas.size() > visibles);
         raiz.put("grupos", grupos);
         raiz.put("alertas", plana);
+        raiz.put("hay_alertas", !plana.isEmpty());
+        List<Map<String, Object>> planaDesconexiones = new ArrayList<>();
+        for (Infraccion d : desconexiones) {
+            planaDesconexiones.add(desconexion(d, mencion(d.coordinador().orElse(null), textoSinCoordinador, menciones, textoPorCorreo)));
+        }
+        raiz.put("desconexiones", planaDesconexiones);
+        raiz.put("total_desconexiones", desconexiones.size());
+        raiz.put("hay_desconexiones", !desconexiones.isEmpty());
         return new Datos(raiz, menciones);
     }
 
@@ -122,6 +140,26 @@ public final class DatosTarjeta {
         a.put("coordinador", coordinador);
         a.put("skill", i.skills().isEmpty() ? "—" : i.skillsTexto());
         return a;
+    }
+
+    /**
+     * Una desconexión: en la infracción, {@code regla} es la hora desde la que está desconectado (HH:mm)
+     * y {@code valorSeg} los segundos que lleva. No se muestra límite.
+     */
+    private static Map<String, Object> desconexion(Infraccion i, String coordinador) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("agente", i.agente().nombreVisible());
+        d.put("id_agente", i.agente().id());
+        d.put("desde", i.regla());
+        d.put("transcurrido", transcurrido(i.valorSeg()));
+        d.put("coordinador", coordinador);
+        return d;
+    }
+
+    /** 2820 -> "47 min"; 5700 -> "1 h 35 min". */
+    static String transcurrido(long segundos) {
+        long minutos = Math.max(0, segundos) / 60;
+        return minutos < 60 ? minutos + " min" : (minutos / 60) + " h " + (minutos % 60) + " min";
     }
 
     /** Skills distintas de un grupo de alertas, unidas con coma. */
@@ -174,6 +212,10 @@ public final class DatosTarjeta {
         v.put("agentes_dia", "Agentes con alerta en el día");
         v.put("grupos", "Lista de grupos por coordinador (usar con $data)");
         v.put("alertas", "Lista de alertas (usar con $data)");
+        v.put("hay_alertas", "true si hay alertas de tiempo");
+        v.put("desconexiones", "Lista de desconexiones (usar con $data)");
+        v.put("total_desconexiones", "Cantidad de desconexiones reportadas");
+        v.put("hay_desconexiones", "true si hay desconexiones");
         return v;
     }
 
@@ -182,10 +224,23 @@ public final class DatosTarjeta {
         v.put("coordinador", "Coordinador etiquetado (@) o el texto de 'sin coordinador'");
         v.put("coordinador_nombre", "Nombre del coordinador, sin etiquetar");
         v.put("coordinador_correo", "Correo del coordinador");
-        v.put("cantidad", "Alertas del grupo");
+        v.put("cantidad", "Alertas y desconexiones del grupo");
         v.put("skills", "Skills de las alertas del grupo");
         v.put("sin_coordinador", "true si son agentes que no están en la planta activa");
         v.put("alertas", "Alertas del grupo (usar con $data)");
+        v.put("hay_alertas", "true si el grupo tiene alertas de tiempo");
+        v.put("desconexiones", "Desconexiones del grupo (usar con $data)");
+        v.put("hay_desconexiones", "true si el grupo tiene desconexiones");
+        return v;
+    }
+
+    private static Map<String, String> variablesDesconexion() {
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("agente", "Nombre del agente");
+        v.put("id_agente", "ID del agente en Wolkvox");
+        v.put("desde", "Hora desde la que está desconectado (HH:mm)");
+        v.put("transcurrido", "Tiempo que lleva desconectado (1 h 35 min)");
+        v.put("coordinador", "Coordinador del agente (@)");
         return v;
     }
 

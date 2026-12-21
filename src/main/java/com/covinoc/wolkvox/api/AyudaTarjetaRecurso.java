@@ -28,7 +28,7 @@ public class AyudaTarjetaRecurso {
     }
 
     public record Ayuda(Map<String, String> variables, Map<String, String> variablesGrupo,
-                        Map<String, String> variablesAlerta, List<CampoAyuda> campos, List<String> colores,
+                        Map<String, String> variablesAlerta, Map<String, String> variablesDesconexion, List<CampoAyuda> campos, List<String> colores,
                         PlantillaTarjeta porDefecto) {
     }
 
@@ -45,7 +45,7 @@ public class AyudaTarjetaRecurso {
     @GET
     @Path("/ayuda")
     public Ayuda ayuda() {
-        return new Ayuda(DatosTarjeta.VARIABLES, DatosTarjeta.VARIABLES_GRUPO, DatosTarjeta.VARIABLES_ALERTA,
+        return new Ayuda(DatosTarjeta.VARIABLES, DatosTarjeta.VARIABLES_GRUPO, DatosTarjeta.VARIABLES_ALERTA, DatosTarjeta.VARIABLES_DESCONEXION,
                 Arrays.stream(PlantillaTarjeta.Campo.values())
                         .map(c -> new CampoAyuda(c.name(), c.variable(), c.tituloPorDefecto())).toList(),
                 Arrays.stream(PlantillaTarjeta.ColorTexto.values()).map(Enum::name).toList(),

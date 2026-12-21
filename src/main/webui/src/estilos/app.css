@@ -116,6 +116,7 @@ body { background: var(--fondo); -webkit-font-smoothing: antialiased; font-featu
 .tarjeta-perfil-activo { outline: 2px solid var(--mantine-primary-color-filled); }
 .editor-json textarea { font-family: var(--mantine-font-family-monospace); font-size: 13px; min-height: 420px; }
 .columna-oculta { opacity: .55; }
+.cajon-desconexiones { background: var(--fondo); border-left: 3px solid #d9480f; }
 
 /* ---- Vista previa estilo Teams ---- */
 .teams { background: #f5f5f5; border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); padding: 16px; overflow-x: auto; }

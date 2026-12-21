@@ -148,7 +148,8 @@ public class ServicioTarjeta {
         PlantillaTarjeta p = plantilla.normalizada();
         List<String> errores = new ArrayList<>();
         if (p.titulo().length() > 300 || p.subtitulo().length() > 500 || p.mensaje().length() > 2000
-                || p.piePagina().length() > 500 || p.encabezadoGrupo().length() > 300) {
+                || p.piePagina().length() > 500 || p.encabezadoGrupo().length() > 300
+                || p.tituloDesconexiones().length() > 300 || p.lineaDesconexion().length() > 500) {
             errores.add("Algún texto de la tarjeta es demasiado largo.");
         }
         if (p.modo() == Modo.VISUAL && p.columnas().stream().noneMatch(PlantillaTarjeta.Columna::visible)) {
@@ -213,7 +214,8 @@ public class ServicioTarjeta {
                 infraccion("1002", "Luis Pérez", "Ready", TipoRegla.METRICA, "acw_time", 2470, 1800, laura, "Retención"),
                 infraccion("1001", "Ana Gómez", "Break", TipoRegla.ESTADO, "Break", 1361, 900, laura, "Ventas"),
                 infraccion("1003", "María Rojas", "Baño", TipoRegla.ESTADO, "Baño", 435, 300, jorge, "Ventas"),
-                infraccion("1003", "María Rojas", "Baño", TipoRegla.METRICA, "aht_time", 542, 480, jorge, "Ventas"));
+                infraccion("1003", "María Rojas", "Baño", TipoRegla.METRICA, "aht_time", 542, 480, jorge, "Ventas"),
+                infraccion("1007", "Pedro Díaz", "Desconectado", TipoRegla.DESCONEXION, "11:20", 2820, 1800, jorge, "Ventas"));
         return new ResumenAlertas(operacion, fecha, OrigenReporte.MANUAL, lista, "alertas_ejemplo.xlsx",
                 List.of("Ventas", "Retención"), 23, 9);
     }

@@ -1,5 +1,5 @@
 import { useRef, useState, type FocusEvent } from 'react';
-import { ActionIcon, Button, Checkbox, Divider, Group, NumberInput, SegmentedControl, Select, Stack, Text, Textarea, TextInput, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Card, Checkbox, Divider, Group, NumberInput, SegmentedControl, Select, Stack, Text, Textarea, TextInput, Title, Tooltip } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -15,7 +15,8 @@ import { useOperacion } from '../contexto';
 
 const NOMBRES_COLOR: Record<ColorTexto, string> = { DEFAULT: 'Normal', ACCENT: 'Azul', GOOD: 'Verde', WARNING: 'Amarillo', ATTENTION: 'Rojo' };
 
-type CampoTexto = 'titulo' | 'subtitulo' | 'mensaje' | 'encabezadoGrupo' | 'textoSinCoordinador' | 'piePagina' | 'jsonAvanzado';
+type CampoTexto = 'titulo' | 'subtitulo' | 'mensaje' | 'encabezadoGrupo' | 'textoSinCoordinador' | 'piePagina' | 'jsonAvanzado'
+  | 'tituloDesconexiones' | 'lineaDesconexion';
 
 /**
  * Tarjeta de Teams: editor visual o avanzado (JSON) con vista previa en vivo. La vista previa la
@@ -37,7 +38,7 @@ export function Tarjeta() {
 
 /** Las listas (grupos, alertas) no sirven en un texto simple del modo visual. */
 const soloTexto = (variables: Record<string, string>) =>
-  Object.fromEntries(Object.entries(variables).filter(([n]) => n !== 'grupos' && n !== 'alertas'));
+  Object.fromEntries(Object.entries(variables).filter(([n]) => !['grupos', 'alertas', 'desconexiones'].includes(n)));
 
 function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTarjeta }) {
   const op = useOperacion();
@@ -224,6 +225,20 @@ function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTar
         onChange={(e) => poner('resaltarExceso', e.currentTarget.checked)} />
       <NumberInput label="Máximo de alertas en la tarjeta" description="Si hay más, la tarjeta dice cuántas faltan. El Excel del reporte siempre trae todas."
         min={1} max={100} value={plantilla.maxFilas} onChange={(v) => poner('maxFilas', Math.max(1, Math.min(100, Number(v) || 1)))} w={260} />
+      <Card withBorder radius="md" padding="md" className="cajon-desconexiones">
+        <Stack gap="sm">
+          <div>
+            <Title order={4}>Desconexiones</Title>
+            <Text size="sm" c="dimmed">
+              Bloque aparte que sale debajo de las alertas de tiempo de cada coordinador, cuando reportas una desconexión.
+              No muestra límite: solo desde qué hora está desconectado el agente y cuánto tiempo lleva.
+            </Text>
+          </div>
+          {campo('tituloDesconexiones', 'Título del bloque')}
+          {campo('lineaDesconexion', 'Texto de cada desconexión', 'Una línea por agente.', { max: 500 })}
+          {chips(ayuda.variablesDesconexion, 'Variables de cada desconexión')}
+        </Stack>
+      </Card>
       <Divider />
       {campo('piePagina', 'Pie de la tarjeta (opcional)', 'Ej. Reporte: {archivo}', { max: 500 })}
     </Stack>
@@ -255,6 +270,7 @@ function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTar
       {chips(soloTexto(ayuda.variables), 'Variables generales')}
       {chips(ayuda.variablesGrupo, 'Dentro de "$data": "${grupos}"')}
       {chips(ayuda.variablesAlerta, 'Dentro de "$data": "${alertas}"')}
+      {chips(ayuda.variablesDesconexion, 'Dentro de "$data": "${desconexiones}"')}
     </Stack>
   );
 

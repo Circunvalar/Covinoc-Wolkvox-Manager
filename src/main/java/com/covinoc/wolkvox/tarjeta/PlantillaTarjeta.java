@@ -29,9 +29,21 @@ public record PlantillaTarjeta(
         boolean resaltarExceso,
         int maxFilas,
         String piePagina,
-        String jsonAvanzado) {
+        String jsonAvanzado,
+        String tituloDesconexiones,
+        String lineaDesconexion) {
 
     public static final int MAX_FILAS_LIMITE = 100;
+    public static final String TITULO_DESCONEXIONES = "🔌 Desconexiones";
+    public static final String LINEA_DESCONEXION = "**{agente}** · desconectado desde las {desde} · lleva {transcurrido}";
+
+    /** Para plantillas guardadas antes del bloque de desconexiones. */
+    public PlantillaTarjeta(Modo modo, String titulo, ColorTexto colorTitulo, String subtitulo, String mensaje,
+                            boolean agruparPorCoordinador, String encabezadoGrupo, String textoSinCoordinador,
+                            List<Columna> columnas, boolean resaltarExceso, int maxFilas, String piePagina, String jsonAvanzado) {
+        this(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador, encabezadoGrupo, textoSinCoordinador,
+                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, null, null);
+    }
 
     public enum Modo { VISUAL, AVANZADO }
 
@@ -109,7 +121,9 @@ public record PlantillaTarjeta(
                 true,
                 25,
                 "Excel con todas las alertas del día: {archivo}",
-                null);
+                null,
+                TITULO_DESCONEXIONES,
+                LINEA_DESCONEXION);
     }
 
     /** Completa valores vacíos con los de por defecto y deja todas las columnas una vez. */
@@ -143,11 +157,14 @@ public record PlantillaTarjeta(
                 resaltarExceso,
                 maxFilas < 1 ? d.maxFilas : Math.min(maxFilas, MAX_FILAS_LIMITE),
                 piePagina == null ? "" : piePagina,
-                jsonAvanzado);
+                jsonAvanzado,
+                tituloDesconexiones == null || tituloDesconexiones.isBlank() ? TITULO_DESCONEXIONES : tituloDesconexiones,
+                lineaDesconexion == null || lineaDesconexion.isBlank() ? LINEA_DESCONEXION : lineaDesconexion);
     }
 
     public PlantillaTarjeta conMaxFilas(int filas) {
         return new PlantillaTarjeta(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador,
-                encabezadoGrupo, textoSinCoordinador, columnas, resaltarExceso, filas, piePagina, jsonAvanzado);
+                encabezadoGrupo, textoSinCoordinador, columnas, resaltarExceso, filas, piePagina, jsonAvanzado,
+                tituloDesconexiones, lineaDesconexion);
     }
 }

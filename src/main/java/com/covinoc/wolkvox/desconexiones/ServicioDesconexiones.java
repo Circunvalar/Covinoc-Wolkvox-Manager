@@ -211,7 +211,7 @@ public class ServicioDesconexiones {
             long segundos = Math.max(0, Duration.between(d.desde, ahora).toSeconds());
             Agente agente = new Agente(d.agenteId, d.agenteNombre, "Desconectado", segundos, null);
             Asignacion asignacion = planta.cargar(operacionId).buscar(agente).orElse(null);
-            Infraccion infraccion = new Infraccion(agente, TipoRegla.DESCONEXION, "Desconexión desde las " + HORA.format(d.desde),
+            Infraccion infraccion = new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(d.desde),
                     segundos, config.wolkvox().minutosDesconexion() * 60L, asignacion);
             notificadores.teams(cifrado.descifrar(datos.webhook()), datos.plantilla())
                     .notificar(new ResumenAlertas(datos.operacion(), ahora, OrigenReporte.MANUAL, List.of(infraccion), null));

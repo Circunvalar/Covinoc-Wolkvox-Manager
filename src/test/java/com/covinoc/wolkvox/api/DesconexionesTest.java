@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -165,7 +166,10 @@ class DesconexionesTest {
         long id = idDe("1005");
         pagina().post(ruta("/desconexiones/" + id + "/reportar")).then().statusCode(200).body("estado", equalTo("REPORTADA"));
         assertEquals(1, recibidosTeams.size());
-        assertTrue(recibidosTeams.get(0).contains("Desconexión desde las"), recibidosTeams.get(0));
+        String tarjeta = recibidosTeams.get(0);
+        assertTrue(tarjeta.contains("desconectado desde las"), tarjeta);
+        assertTrue(tarjeta.contains("lleva 50 min") || tarjeta.contains("lleva 51 min"), tarjeta);
+        assertFalse(tarjeta.contains("Límite"), "la desconexión no muestra límite");
         pagina().post(ruta("/desconexiones/" + id + "/reportar")).then().statusCode(400)
                 .body("mensaje", containsString("ya se revisó"));
         assertEquals(0, pendientesDeEstaOperacion());

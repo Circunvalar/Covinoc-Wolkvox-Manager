@@ -44,8 +44,11 @@ public final class GeneradorPlantillaVisual {
             contenedor.put("$data", "${grupos}");
             items.add(texto(variables(p.encabezadoGrupo())).put("size", "Medium").put("weight", "Bolder"));
         }
-        items.add(encabezado(visibles));
-        items.add(filaAlerta);
+        // Primero las alertas de tiempo y debajo, aparte, las desconexiones (sin límite ni exceso)
+        ObjectNode tiempos = JSON.objectNode().put("type", "Container").put("$when", "${hay_alertas}").put("spacing", "Small");
+        tiempos.putArray("items").add(encabezado(visibles)).add(filaAlerta);
+        items.add(tiempos);
+        items.add(bloqueDesconexiones(p));
         cuerpo.add(contenedor);
 
         cuerpo.add(texto("… y ${mas_alertas} alerta(s) más. Ver el Excel del reporte.")
@@ -56,6 +59,15 @@ public final class GeneradorPlantillaVisual {
 
         tarjeta.putObject("msteams").put("width", "Full");
         return tarjeta;
+    }
+
+    /** Bloque aparte con las desconexiones: solo desde qué hora y cuánto tiempo lleva cada agente. */
+    private static ObjectNode bloqueDesconexiones(PlantillaTarjeta p) {
+        ObjectNode bloque = JSON.objectNode().put("type", "Container").put("$when", "${hay_desconexiones}").put("spacing", "Medium");
+        ArrayNode items = bloque.putArray("items");
+        items.add(texto(variables(p.tituloDesconexiones())).put("size", "Small").put("weight", "Bolder").put("color", "Attention"));
+        items.add(texto(variables(p.lineaDesconexion())).put("$data", "${desconexiones}").put("size", "Small").put("spacing", "Small"));
+        return bloque;
     }
 
     /** "{operacion}" (sintaxis fácil del editor visual) -> "${operacion}" (sintaxis de plantillas). */

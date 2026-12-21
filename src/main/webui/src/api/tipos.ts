@@ -288,12 +288,15 @@ export interface PlantillaTarjeta {
   maxFilas: number;
   piePagina: string;
   jsonAvanzado: string | null;
+  tituloDesconexiones: string;
+  lineaDesconexion: string;
 }
 
 export interface AyudaTarjeta {
   variables: Record<string, string>;
   variablesGrupo: Record<string, string>;
   variablesAlerta: Record<string, string>;
+  variablesDesconexion: Record<string, string>;
   campos: { campo: string; variable: string; tituloPorDefecto: string }[];
   colores: ColorTexto[];
   porDefecto: PlantillaTarjeta;

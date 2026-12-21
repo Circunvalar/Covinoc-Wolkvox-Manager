@@ -49,6 +49,39 @@ class ServicioTarjetaTest {
     }
 
     @Test
+    void lasDesconexionesVanAparteDebajoDeLosTiemposYSinLimite() {
+        String cuerpo = servicio.renderizar(PlantillaTarjeta.porDefecto(), ejemplo).tarjeta().get("body").toString();
+
+        String linea = "**Pedro Díaz** · desconectado desde las 11:20 · lleva 47 min";
+        assertTrue(cuerpo.contains(linea), cuerpo);
+        assertTrue(cuerpo.contains("Coordinador: <at>Jorge Ramírez</at> (3)"), "el grupo de Jorge cuenta su desconexión");
+        int grupoJorge = cuerpo.indexOf("<at>Jorge Ramírez</at> (3)");
+        assertTrue(cuerpo.indexOf("aht_time", grupoJorge) < cuerpo.indexOf("🔌 Desconexiones", grupoJorge), "debajo de los tiempos");
+        assertTrue(cuerpo.indexOf("🔌 Desconexiones", grupoJorge) < cuerpo.indexOf(linea), "en su bloque");
+        assertEquals(1, cuerpo.split("🔌 Desconexiones", -1).length - 1, "solo en el grupo que tiene desconexiones");
+    }
+
+    @Test
+    void tarjetaDeUnaDesconexionSolaNoMuestraLimiteNiExceso() {
+        ResumenAlertas solo = new ResumenAlertas("Ventas", LocalDateTime.of(2026, 10, 20, 15, 15),
+                com.covinoc.wolkvox.dominio.OrigenReporte.MANUAL,
+                ejemplo.infracciones().stream().filter(i -> i.tipo() == com.covinoc.wolkvox.dominio.TipoRegla.DESCONEXION).toList(), null);
+        String cuerpo = servicio.renderizar(PlantillaTarjeta.porDefecto(), solo).tarjeta().get("body").toString();
+
+        assertTrue(cuerpo.contains("desconectado desde las 11:20 · lleva 47 min"), cuerpo);
+        assertTrue(cuerpo.contains("Coordinador: <at>Jorge Ramírez</at> (1)"), cuerpo);
+        assertFalse(cuerpo.contains("Límite"), cuerpo);
+        assertFalse(cuerpo.contains("Exceso"), cuerpo);
+        assertFalse(cuerpo.contains("00:30:00"), "no aparece el límite de 30 minutos");
+    }
+
+    @Test
+    void tiempoTranscurrido() {
+        assertEquals("47 min", DatosTarjeta.transcurrido(2820));
+        assertEquals("1 h 35 min", DatosTarjeta.transcurrido(5700));
+    }
+
+    @Test
     void columnasTitulosYMaximoDeFilasDelEditorVisual() {
         PlantillaTarjeta d = PlantillaTarjeta.porDefecto();
         List<PlantillaTarjeta.Columna> columnas = List.of(
