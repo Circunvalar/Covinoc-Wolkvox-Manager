@@ -143,11 +143,28 @@ class ConversionExporteTest {
         assertEquals("v-conn_id", en.apply("IDCALL"));
         assertEquals("v-cod_act", en.apply("COD01"));
         assertEquals("v-cod_act_2", en.apply("COD02"));
+        assertEquals("", en.apply("DESC1"), "código que no está en la tabla: sin descripción");
         assertEquals("v-comments", en.apply("COMENTARIOSACUMULADOS"));
         assertEquals("v-recall", en.apply("DATE_RECALL"));
         assertEquals("v-recall_count", en.apply("COUNT_RECALL"));
         assertEquals("v-opt1", en.apply("OPT1"));
         assertEquals("v-email", en.apply("EMAIL"));
+    }
+
+    @Test
+    void laDescripcionSaleDeLaTablaDeCodigosDeActividad() throws Exception {
+        Path xlsx = carpeta.resolve("codigos.xlsx");
+        ConversionExporte.convertir(json("""
+                {"code":"200","msg":"2 records were found","data":[
+                  {"customer_name":"Ana","cod_act":"116","cod_act_2":"PR"},
+                  {"customer_name":"Luis","cod_act":"999999","cod_act_2":""}]}"""), xlsx);
+        List<String> encabezado = ConversionExporte.ENCABEZADO;
+        List<List<String>> filas = leer(xlsx);
+        assertEquals("116", filas.get(1).get(encabezado.indexOf("COD01")));
+        assertEquals("Promesa_acuerdo_de_pago", filas.get(1).get(encabezado.indexOf("DESC1")));
+        assertEquals("Prueba", filas.get(1).get(encabezado.indexOf("DESC2")));
+        assertEquals("", filas.get(2).get(encabezado.indexOf("DESC1")), "código desconocido: vacío");
+        assertEquals(39, ConversionExporte.CODIGOS_ACTIVIDAD.size());
     }
 
     @Test

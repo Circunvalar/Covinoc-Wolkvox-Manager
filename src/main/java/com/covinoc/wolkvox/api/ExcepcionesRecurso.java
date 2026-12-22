@@ -1,8 +1,7 @@
 package com.covinoc.wolkvox.api;
 
 import com.covinoc.wolkvox.campanas.ConexionOperacion;
-import com.covinoc.wolkvox.desconexiones.ClienteSesionesWolkvox;
-import com.covinoc.wolkvox.error.FuenteDatosException;
+import com.covinoc.wolkvox.desconexiones.ServicioDesconexiones;
 import com.covinoc.wolkvox.excepciones.ServicioExcepciones;
 import com.covinoc.wolkvox.excepciones.ServicioExcepciones.NuevaExcepcion;
 import com.covinoc.wolkvox.excepciones.ServicioExcepciones.VistaExcepcion;
@@ -14,8 +13,6 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 
@@ -32,13 +29,10 @@ public class ExcepcionesRecurso {
     ServicioExcepciones excepciones;
 
     @Inject
-    ClienteSesionesWolkvox sesiones;
+    ServicioDesconexiones desconexiones;
 
     @Inject
     ConexionOperacion conexiones;
-
-    @Inject
-    Clock reloj;
 
     @GET
     @Path("/excepciones")
@@ -58,14 +52,13 @@ public class ExcepcionesRecurso {
         return excepciones.desactivar(id, excepcionId);
     }
 
-    /** Los agentes que iniciaron sesión hoy en Wolkvox (reporte Login - Logout). */
+    /** Los agentes vistos hoy en el tiempo real de los reportes de la operación. */
     @GET
     @Path("/agentes-del-dia")
-    public List<AgenteDelDia> agentesDelDia(@PathParam("id") long id) throws FuenteDatosException, InterruptedException {
-        ConexionOperacion.Datos op = conexiones.de(id);
-        LocalDateTime ahora = LocalDateTime.now(reloj);
-        return sesiones.delDia(op.servidor(), op.token(), ahora.toLocalDate(), ahora).stream()
-                .map(s -> new AgenteDelDia(s.agenteId(), s.nombre(), s.documento()))
+    public List<AgenteDelDia> agentesDelDia(@PathParam("id") long id) {
+        conexiones.de(id); // la operación existe
+        return desconexiones.vistosHoy(id).stream()
+                .map(a -> new AgenteDelDia(a.id(), a.nombreVisible(), null))
                 .sorted(Comparator.comparing(AgenteDelDia::nombre, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }

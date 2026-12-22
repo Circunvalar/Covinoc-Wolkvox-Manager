@@ -5,7 +5,6 @@ import com.covinoc.wolkvox.planta.ServicioPlanta;
 import com.covinoc.wolkvox.config.ConfigAlertas;
 import com.covinoc.wolkvox.dominio.Agente;
 import com.covinoc.wolkvox.dominio.AlertaRegistrada;
-import com.covinoc.wolkvox.dominio.Asignacion;
 import com.covinoc.wolkvox.util.Textos;
 import com.covinoc.wolkvox.dominio.Contacto;
 import com.covinoc.wolkvox.dominio.Infraccion;
@@ -210,7 +209,7 @@ public class ServicioReporte {
             avisarExceptuadas(aplicadas.exceptuadas(), advertencias);
 
             // 3c. Desconexiones: planta del día (Login - Logout) contra este mismo tiempo real
-            List<Infraccion> desconectados = revisarDesconexiones(op, token, agentes, cap, advertencias, problemas);
+            List<Infraccion> desconectados = revisarDesconexiones(op, agentes, cap, advertencias, problemas);
 
             // 4. Acumulado del día + Excel
             List<AlertaRegistrada> dia = acumulado.registrar(op.id(), inicio, origen, op.perfil(), infracciones);
@@ -302,19 +301,23 @@ public class ServicioReporte {
     }
 
     /** Devuelve las desconexiones que se notifican en este reporte. */
-    private List<Infraccion> revisarDesconexiones(Instantanea op, String token, List<Agente> agentes, PlantaActiva cap,
-                                                  List<String> advertencias, List<String> problemas) throws InterruptedException {
+    private List<Infraccion> revisarDesconexiones(Instantanea op, List<Agente> agentes, PlantaActiva cap,
+                                                  List<String> advertencias, List<String> problemas) {
+        if (agentes.isEmpty()) {
+            // Sin nadie en el tiempo real no se cuentan ausencias (fallo de Wolkvox o fin de la jornada)
+            return List.of();
+        }
         try {
-            ServicioDesconexiones.Revision r = desconexiones.revisar(op.id(), op.servidor(), token, agentes, cap, op.excepciones());
+            ServicioDesconexiones.Revision r = desconexiones.revisar(op.id(), agentes, cap, op.excepciones());
             if (r.nuevosAvisos() > 0) {
-                advertencias.add(r.nuevosAvisos() + " desconexión(es) de 30 minutos o más pasaron a revisión en la campana de avisos.");
+                advertencias.add(r.nuevosAvisos() + " desconexión(es) de 3 reportes seguidos pasaron a revisión en la campana de avisos.");
             }
             long fuera = r.notificar().stream().filter(i -> i.asignacion() == null).count();
             if (fuera > 0) {
                 advertencias.add(fuera + " agente(s) desconectado(s) no se notificaron porque no están en la planta activa.");
             }
             return r.notificar();
-        } catch (AlertasException | ValidacionException e) {
+        } catch (ValidacionException e) {
             problemas.add("Desconexiones: " + e.getMessage());
         } catch (RuntimeException e) {
             LOG.errorf(e, "Error inesperado revisando desconexiones");

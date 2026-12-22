@@ -143,10 +143,10 @@ function FormularioExcepcion() {
   return (
     <Stack gap="sm">
       <Group grow align="flex-start" wrap="wrap">
-        <Select label="Agente" placeholder={agentes.isPending ? 'Consultando la planta del día…' : 'Busca por nombre, documento o ID'}
+        <Select label="Agente" placeholder={agentes.isPending ? 'Consultando los agentes de hoy…' : 'Busca por nombre o ID'}
           searchable data={opcionesAgentes} value={datos.agenteId || null} miw={260}
-          nothingFoundMessage="No está en la planta del día"
-          error={agentes.isError ? `No se pudo traer la planta del día: ${textoError(agentes.error)}` : undefined}
+          nothingFoundMessage="No ha salido conectado hoy en los reportes"
+          error={agentes.isError ? `No se pudieron traer los agentes de hoy: ${textoError(agentes.error)}` : undefined}
           onChange={(v) => cambiar({ agenteId: v ?? '', agenteNombre: agentes.data?.find((a) => a.agenteId === v)?.nombre ?? null })} />
         <Select label="Tipo de excepción" placeholder="Elige" miw={220}
           data={Object.entries(NOMBRES_EXCEPCION).map(([value, label]) => ({ value, label }))}

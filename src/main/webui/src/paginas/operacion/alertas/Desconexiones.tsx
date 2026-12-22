@@ -29,10 +29,10 @@ export function Desconexiones() {
   });
   return (
     <Seccion titulo="Desconexiones en revisión hoy"
-      descripcion="En cada reporte se compara la planta del día (reporte Login - Logout de Wolkvox) con los agentes conectados en tiempo real. Cada agente desconectado sale en la tarjeta de Teams, en su bloque de desconexiones. Cuando lleva 30 minutos o más, pasa a revisión (aquí y en la campana) y deja de notificarse hasta que lo revises. Si apruebas la excepción, no se vuelve a notificar en el día. Si la deniegas, se sigue notificando en cada reporte mientras siga desconectado. Si se reconecta y vuelve a desconectarse, es un caso nuevo.">
+      descripcion="Cada reporte guarda quién aparece conectado en el tiempo real de Wolkvox. Si alguien que ya se conectó hoy no aparece en un reporte, está desconectado desde el último reporte en que salió, y se notifica en la tarjeta de Teams, en su bloque de desconexiones. Si no aparece en 3 reportes seguidos (sin importar el tiempo entre ellos), pasa a revisión (aquí y en la campana) y deja de notificarse hasta que lo revises. Si apruebas la excepción, no se vuelve a notificar en el día. Si la deniegas, se sigue notificando en cada reporte mientras siga desconectado. Si se reconecta y vuelve a desconectarse, es un caso nuevo.">
       {consulta.isPending && <Cargando />}
       {consulta.isError && <CajaError error={consulta.error} />}
-      {consulta.data && consulta.data.length === 0 && <Text size="sm" c="dimmed">No hay desconexiones de 30 minutos o más hoy en esta operación.</Text>}
+      {consulta.data && consulta.data.length === 0 && <Text size="sm" c="dimmed">No hay desconexiones de 3 reportes seguidos hoy en esta operación.</Text>}
       {consulta.data && consulta.data.length > 0 && <ListaDesconexiones lista={consulta.data} />}
     </Seccion>
   );

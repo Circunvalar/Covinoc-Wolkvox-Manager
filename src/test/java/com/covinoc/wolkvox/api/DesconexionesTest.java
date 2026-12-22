@@ -15,9 +15,6 @@ import org.junit.jupiter.api.TestMethodOrder;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -29,40 +26,38 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Excepciones del día y desconexiones (CP-59 a CP-63, CP-69) con Wolkvox y Teams simulados.
- * Planta del día (Login - Logout): 1001 y 1002 conectados; 1003 salió hace 45 min, 1004 hace 10 min
- * 1005 hace 50 min y 1006 hace 2 min (margen de error). En el tiempo real solo están 1001 (Break 40 min) y 1002.
+ * Excepciones del día y desconexiones (CP-59 a CP-63, CP-69) con Wolkvox y Teams simulados. Las
+ * desconexiones salen solo del tiempo real: quien se vio hoy y no aparece suma una ausencia por
+ * reporte; con 1 o 2 se notifica y a las 3 seguidas pasa a revisión.
  */
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DesconexionesTest {
 
     private static final String TOKEN = "token-desconexiones-5678";
-    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static HttpServer simulado;
     private static final List<String> recibidosTeams = new CopyOnWriteArrayList<>();
-    private static final List<String> consultasLoginLogout = new CopyOnWriteArrayList<>();
+    /** Agentes que devuelve el tiempo real simulado; cada prueba lo cambia. */
+    private static volatile List<String> enTiempoReal = List.of();
     private static long operacionId;
-
-    /** Hora fija de la prueba: en Wolkvox la salida de quien se desconectó no cambia entre consultas. */
-    private static final LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Bogota"));
 
     @BeforeAll
     static void iniciarSimulados() throws Exception {
         simulado = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        simulado.createContext("/api/v2/real_time.php", ex -> responder(ex, """
-                {"code":"200","error":null,"msg":"2 records were found","data":[
-                  {"agent_id":"1001","agent_name":"Agente Uno (1)","agent_status":"Break","time_state_now":"00:40:00"},
-                  {"agent_id":"1002","agent_name":"Agente Dos (2)","agent_status":"Ready","time_state_now":"00:01:00"}]}"""));
-        simulado.createContext("/api/v2/reports_manager.php", ex -> {
-            consultasLoginLogout.add(ex.getRequestURI().getRawQuery());
-            responder(ex, "{\"code\":\"200\",\"error\":null,\"msg\":\"6 records were found\",\"data\":["
-                    + fila("1001", ahora.minusMinutes(1)) + "," + fila("1002", ahora.minusMinutes(2)) + ","
-                    + fila("1003", ahora.minusMinutes(45)) + "," + fila("1004", ahora.minusMinutes(10)) + ","
-                    + fila("1005", ahora.minusMinutes(50)) + "," + fila("1006", ahora.minusMinutes(2)) + "]}");
+        simulado.createContext("/api/v2/real_time.php", ex -> {
+            StringBuilder datos = new StringBuilder();
+            for (String id : enTiempoReal) {
+                datos.append(datos.length() == 0 ? "" : ",").append("{\"agent_id\":\"").append(id)
+                        .append("\",\"agent_name\":\"AGENTE ").append(id).append(" (9").append(id).append(")\",")
+                        .append(id.equals("1001") ? "\"agent_status\":\"Break\",\"time_state_now\":\"00:40:00\"}"
+                                : "\"agent_status\":\"Ready\",\"time_state_now\":\"00:01:00\"}");
+            }
+            responder(ex, "{\"code\":\"200\",\"error\":null,\"msg\":\"" + enTiempoReal.size()
+                    + " records were found\",\"data\":[" + datos + "]}");
         });
         simulado.createContext("/teams", ex -> {
             recibidosTeams.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -70,12 +65,6 @@ class DesconexionesTest {
             ex.close();
         });
         simulado.start();
-    }
-
-    private static String fila(String id, LocalDateTime logout) {
-        return "{\"agent_name\":\"AGENTE " + id + "\",\"agent_id\":\"" + id + "\",\"agent_dni\":\"9" + id
-                + "\",\"date\":\"" + logout.toLocalDate() + "\",\"login\":\"" + HORA.format(logout.toLocalDate().atTime(0, 1))
-                + "\",\"logout\":\"" + HORA.format(logout) + "\",\"login_time\":\"01:00:00\"}";
     }
 
     private static void responder(com.sun.net.httpserver.HttpExchange ex, String json) throws java.io.IOException {
@@ -99,6 +88,14 @@ class DesconexionesTest {
         return "/api/operaciones/" + operacionId + resto;
     }
 
+    /** Genera un reporte con este tiempo real y devuelve la tarjeta que llegó a Teams (o null). */
+    private static String reporte(String... conectados) {
+        enTiempoReal = List.of(conectados);
+        int antes = recibidosTeams.size();
+        pagina().post(ruta("/reportes")).then().statusCode(200);
+        return recibidosTeams.size() > antes ? recibidosTeams.get(recibidosTeams.size() - 1) : null;
+    }
+
     @Test
     @Order(1)
     void creaLaOperacionConSuPlanta() throws Exception {
@@ -111,7 +108,7 @@ class DesconexionesTest {
                 .multiPart("archivo", "planta.xlsx", planta(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .multiPart("columnaId", "Documento").multiPart("columnaNombre", "Asesor")
                 .multiPart("columnaCoordinador", "Supervisor").multiPart("columnaCorreo", "Mail")
-                .post(ruta("/planta")).then().statusCode(200).body("agentes", equalTo(6));
+                .post(ruta("/planta")).then().statusCode(200).body("agentes", equalTo(5));
     }
 
     @Test
@@ -123,96 +120,86 @@ class DesconexionesTest {
                         "nuevoLimiteMinutos", 60, "motivo", "Pausa larga autorizada"))
                 .post(ruta("/excepciones")).then().statusCode(200)
                 .body("activa", equalTo(true))
-                .body("nuevoLimiteSeg", equalTo(3600))
-                .body("creadaPor", equalTo("local (sin inicio de sesión)"));
+                .body("nuevoLimiteSeg", equalTo(3600));
     }
 
     @Test
     @Order(3)
-    void menosDe30MinutosSeNotificaYDesde30PasaARevision() {
-        pagina().post(ruta("/reportes")).then().statusCode(200)
-                .body("alertas", equalTo(0))
-                .body("notificaciones", equalTo(List.of("Teams")))
-                .body("advertencias", hasItem(containsString("excepciones del día: Agente Uno (1) (Break)")))
-                .body("advertencias", hasItem(containsString("2 desconexión(es) de 30 minutos o más pasaron a revisión")));
-        assertTrue(consultasLoginLogout.get(0).startsWith("api=agent_7&date_ini="), consultasLoginLogout.get(0));
-        assertEquals(1, recibidosTeams.size());
-        String tarjeta = recibidosTeams.get(0);
-        assertTrue(tarjeta.contains("🔌 Agentes desconectados"), tarjeta);
-        assertTrue(tarjeta.contains("AGENTE 1004") && tarjeta.contains("lleva 10 min"), "10 minutos: se notifica");
-        assertFalse(tarjeta.contains("AGENTE 1003") || tarjeta.contains("AGENTE 1005"), "en revisión: no se notifica");
-        assertFalse(tarjeta.contains("AGENTE 1006"), "menos de 3 minutos: margen de error, no se notifica");
-        assertTrue(tarjeta.contains("<at>Laura Coordinadora</at>"), "etiqueta al coordinador");
-        assertFalse(tarjeta.contains("Límite"), "la desconexión no muestra límite");
-
-        given().get(ruta("/desconexiones")).then().statusCode(200)
-                .body("agenteId", equalTo(List.of("1003", "1005")))
-                .body("estado", equalTo(List.of("PENDIENTE", "PENDIENTE")))
-                .body("coordinador", equalTo(List.of("Laura Coordinadora", "Laura Coordinadora")));
-        assertEquals(2, pendientesDeEstaOperacion());
+    void elPrimerReporteSoloRegistraQuienSeConecto() {
+        assertNull(reporte("1001", "1002", "1003", "1004", "1005"), "sin alertas ni desconexiones no se envía nada");
+        given().get(ruta("/agentes-del-dia")).then().statusCode(200).body("", hasSize(5)).body("agenteId", hasItem("1004"));
     }
 
     @Test
     @Order(4)
-    void enRevisionNoSeRepiteNiSeNotifica() {
-        pagina().post(ruta("/reportes")).then().statusCode(200);
-        given().get(ruta("/desconexiones")).then().body("", hasSize(2));
-        String tarjeta = recibidosTeams.get(1);
-        assertTrue(tarjeta.contains("AGENTE 1004"));
-        assertFalse(tarjeta.contains("AGENTE 1003") || tarjeta.contains("AGENTE 1005"), tarjeta);
+    void unoYDosReportesSinAparecerSeNotifican() {
+        String t1 = reporte("1001", "1002", "1004");
+        assertTrue(t1.contains("🔌 Agentes desconectados"), t1);
+        assertTrue(t1.contains("AGENTE 1003") && t1.contains("AGENTE 1005"), t1);
+        assertTrue(t1.contains("<at>Laura Coordinadora</at>"), "etiqueta al coordinador");
+        assertFalse(t1.contains("Límite"), "la desconexión no muestra límite");
+        String t2 = reporte("1001", "1002", "1004");
+        assertTrue(t2.contains("AGENTE 1003") && t2.contains("AGENTE 1005"), t2);
+        given().get(ruta("/desconexiones")).then().body("", hasSize(0));
     }
 
     @Test
     @Order(5)
-    void aprobarExcepcionPideMotivoYYaNoSeNotifica() {
-        long id = idDe("1003");
-        pagina().body(Map.of("motivo", "")).post(ruta("/desconexiones/" + id + "/aprobar")).then().statusCode(400);
-        pagina().body(Map.of("motivo", "Terminó su turno")).post(ruta("/desconexiones/" + id + "/aprobar"))
-                .then().statusCode(200)
-                .body("estado", equalTo("APROBADA"))
-                .body("decididaPor", equalTo("local (sin inicio de sesión)"));
-        given().get(ruta("/excepciones")).then()
-                .body("find { it.tipo == 'EXCLUIR_DESCONEXIONES' }.agenteId", equalTo("1003"))
-                .body("find { it.tipo == 'EXCLUIR_DESCONEXIONES' }.desconexionId", equalTo((int) id));
+    void alTercerReporteSeguidoPasaARevisionYDejaDeNotificarse() {
+        pagina().post(ruta("/reportes")).then().statusCode(200); // tiempo real sin cambios: 3.er reporte sin 1003 ni 1005
+        String t = recibidosTeams.get(recibidosTeams.size() - 1);
+        given().get(ruta("/desconexiones")).then()
+                .body("agenteId", equalTo(List.of("1003", "1005")))
+                .body("estado", equalTo(List.of("PENDIENTE", "PENDIENTE")))
+                .body("coordinador", equalTo(List.of("Laura Coordinadora", "Laura Coordinadora")));
+        assertEquals(2, pendientesDeEstaOperacion());
+
+        String siguiente = reporte("1001", "1002");
+        assertTrue(siguiente.contains("AGENTE 1004"), "1004 lleva 1 reporte: se notifica");
+        assertFalse(siguiente.contains("AGENTE 1003") || siguiente.contains("AGENTE 1005"), "en revisión: no se notifica");
+        given().get(ruta("/desconexiones")).then().body("", hasSize(2));
     }
 
     @Test
     @Order(6)
-    void denegarNoEnviaNadaYDesdeElSiguienteReporteSeNotifica() {
-        long id = idDe("1005");
+    void aprobarPideMotivoYYaNoSeNotificaYDenegarVuelveANotificar() {
+        long aprobar = idDe("1003");
+        pagina().body(Map.of("motivo", "")).post(ruta("/desconexiones/" + aprobar + "/aprobar")).then().statusCode(400);
+        pagina().body(Map.of("motivo", "Terminó su turno")).post(ruta("/desconexiones/" + aprobar + "/aprobar"))
+                .then().statusCode(200).body("estado", equalTo("APROBADA"));
+        long denegar = idDe("1005");
         int antes = recibidosTeams.size();
-        pagina().post(ruta("/desconexiones/" + id + "/denegar")).then().statusCode(200).body("estado", equalTo("DENEGADA"));
+        pagina().post(ruta("/desconexiones/" + denegar + "/denegar")).then().statusCode(200).body("estado", equalTo("DENEGADA"));
         assertEquals(antes, recibidosTeams.size(), "al denegar no se envía nada en ese momento");
-        pagina().post(ruta("/desconexiones/" + id + "/denegar")).then().statusCode(400)
+        pagina().post(ruta("/desconexiones/" + denegar + "/denegar")).then().statusCode(400)
                 .body("mensaje", containsString("ya se revisó"));
-        assertEquals(0, pendientesDeEstaOperacion());
 
-        pagina().post(ruta("/reportes")).then().statusCode(200);
-        String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
-        assertTrue(tarjeta.contains("AGENTE 1005") && tarjeta.contains("lleva 50 min"), "denegada: se notifica");
-        assertTrue(tarjeta.contains("AGENTE 1004"));
-        assertFalse(tarjeta.contains("AGENTE 1003"), "aprobada: ya no se notifica");
+        String t = reporte("1001", "1002");
+        assertTrue(t.contains("AGENTE 1005"), "denegada: se notifica");
+        assertFalse(t.contains("AGENTE 1003"), "aprobada: ya no se notifica");
     }
 
     @Test
     @Order(7)
-    void desactivarUnaExcepcionVuelveAAlertarConLasDesconexionesDebajo() {
-        long id = given().get(ruta("/excepciones")).then().extract()
-                .<Integer>path("find { it.tipo == 'AMPLIAR_LIMITE' }.id").longValue();
-        pagina().post(ruta("/excepciones/" + id + "/desactivar")).then().statusCode(200).body("activa", equalTo(false));
-        pagina().post(ruta("/reportes")).then().statusCode(200).body("alertas", equalTo(1));
-        String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
-        assertTrue(tarjeta.contains("Agentes excediendo tiempos"), tarjeta);
-        assertTrue(tarjeta.indexOf("Break") < tarjeta.indexOf("🔌 Desconexiones"), "las desconexiones van debajo de los tiempos");
-        assertEquals(0, pendientesDeEstaOperacion());
+    void siVuelveYSeVaOtraVezEsUnCasoNuevo() {
+        String t = reporte("1001", "1002", "1005");
+        assertTrue(t == null || !t.contains("AGENTE 1005"), "conectado otra vez");
+        String t2 = reporte("1001", "1002");
+        assertTrue(t2.contains("AGENTE 1005"), "nuevo caso, primer reporte: se notifica");
+        given().get(ruta("/desconexiones")).then().body("findAll { it.agenteId == '1005' }.estado", equalTo(List.of("DENEGADA")));
     }
 
     @Test
     @Order(8)
-    void agentesDelDiaParaElegirEnUnaExcepcion() {
-        given().get(ruta("/agentes-del-dia")).then().statusCode(200)
-                .body("", hasSize(6))
-                .body("agenteId", hasItem("1004"));
+    void desactivarUnaExcepcionVuelveAAlertarConLasDesconexionesDebajo() {
+        long id = given().get(ruta("/excepciones")).then().extract()
+                .<Integer>path("find { it.tipo == 'AMPLIAR_LIMITE' }.id").longValue();
+        pagina().post(ruta("/excepciones/" + id + "/desactivar")).then().statusCode(200).body("activa", equalTo(false));
+        enTiempoReal = List.of("1001", "1002");
+        pagina().post(ruta("/reportes")).then().statusCode(200).body("alertas", equalTo(1));
+        String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
+        assertTrue(tarjeta.contains("Agentes excediendo tiempos"), tarjeta);
+        assertTrue(tarjeta.indexOf("Break") < tarjeta.indexOf("🔌 Desconexiones"), "las desconexiones van debajo de los tiempos");
     }
 
     private static byte[] planta() throws Exception {
@@ -224,7 +211,7 @@ class DesconexionesTest {
             for (int c = 0; c < encabezado.length; c++) {
                 fila0.createCell(c).setCellValue(encabezado[c]);
             }
-            for (int i = 1; i <= 6; i++) {
+            for (int i = 1; i <= 5; i++) {
                 var fila = hoja.createRow(i);
                 fila.createCell(0).setCellValue("100" + i);
                 fila.createCell(1).setCellValue("Agente " + i);

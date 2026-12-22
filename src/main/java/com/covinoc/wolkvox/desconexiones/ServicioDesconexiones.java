@@ -5,11 +5,11 @@ import com.covinoc.wolkvox.dominio.Agente;
 import com.covinoc.wolkvox.dominio.Asignacion;
 import com.covinoc.wolkvox.dominio.Infraccion;
 import com.covinoc.wolkvox.dominio.TipoRegla;
-import com.covinoc.wolkvox.error.FuenteDatosException;
 import com.covinoc.wolkvox.error.NoEncontradoException;
 import com.covinoc.wolkvox.error.ValidacionException;
 import com.covinoc.wolkvox.excepciones.ExcepcionesActivas;
 import com.covinoc.wolkvox.excepciones.ServicioExcepciones;
+import com.covinoc.wolkvox.persistencia.AgenteDia;
 import com.covinoc.wolkvox.persistencia.Desconexion;
 import com.covinoc.wolkvox.persistencia.Desconexion.Estado;
 import com.covinoc.wolkvox.persistencia.Operacion;
@@ -30,8 +30,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Desconexiones largas (RF-ALE-24 a RF-ALE-26, RF-ALE-30). En cada reporte se arma la planta del
@@ -56,9 +54,6 @@ public class ServicioDesconexiones {
     }
 
     @Inject
-    ClienteSesionesWolkvox sesiones;
-
-    @Inject
     ServicioExcepciones excepciones;
 
     @Inject
@@ -71,54 +66,53 @@ public class ServicioDesconexiones {
     Clock reloj;
 
     /**
-     * Revisa las desconexiones dentro de un reporte. Usa el mismo tiempo real que las alertas, así
-     * todo corresponde al mismo momento. Por cada agente de la planta del día que no está conectado:
+     * Revisa las desconexiones dentro de un reporte, solo con el tiempo real de los reportes (el reporte
+     * Login - Logout de Wolkvox llega con retraso). Quien se vio conectado hoy y no aparece en este
+     * tiempo real está desconectado desde el último reporte en que apareció:
      * <ul>
      *   <li>con excepción "no avisar desconexiones" de hoy: no se notifica;</li>
-     *   <li>menos de la tolerancia (3 min): no se notifica (reinicios o fallos cortos);</li>
-     *   <li>menos del umbral (30 min): se notifica en este reporte;</li>
-     *   <li>al llegar al umbral: pasa a revisión (campana) y deja de notificarse mientras se revisa;</li>
+     *   <li>1 o 2 reportes seguidos sin aparecer: se notifica en el reporte;</li>
+     *   <li>3 reportes seguidos (sin importar el tiempo entre ellos): pasa a revisión (campana) y deja de
+     *       notificarse mientras se revisa;</li>
      *   <li>si el analista aprueba la excepción: no se notifica más en el día;</li>
      *   <li>si la deniega: se notifica en cada reporte mientras siga desconectado.</li>
      * </ul>
-     * Si se reconecta y vuelve a desconectarse, es un caso nuevo (otra hora de salida).
+     * Si vuelve a aparecer, sus ausencias vuelven a cero; si se va otra vez, es un caso nuevo.
      */
-    public Revision revisar(long operacionId, String servidor, String token, List<Agente> conectados, PlantaActiva cap,
-                            ExcepcionesActivas activas) throws FuenteDatosException, InterruptedException {
+    public Revision revisar(long operacionId, List<Agente> conectados, PlantaActiva cap, ExcepcionesActivas activas) {
         LocalDateTime ahora = LocalDateTime.now(reloj);
-        List<SesionDia> plantaDelDia = sesiones.delDia(servidor, token, ahora.toLocalDate(), ahora);
-        Set<String> ids = conectados.stream().map(a -> a.id().trim()).collect(Collectors.toSet());
-        List<DetectorDesconexiones.Desconectado> desconectados = DetectorDesconexiones.detectar(plantaDelDia, ids, ahora);
-        Map<String, Estado> casos = QuarkusTransaction.requiringNew().call(() -> {
-            Map<String, Estado> m = new HashMap<>();
-            Desconexion.delDia(operacionId, ahora.toLocalDate()).forEach(d -> m.put(caso(d.agenteId, d.desde), d.estado));
-            return m;
+        LocalDate hoy = ahora.toLocalDate();
+        record Previo(Map<String, DetectorDesconexiones.Visto> vistos, Map<String, Estado> casos) {
+        }
+        Previo previo = QuarkusTransaction.requiringNew().call(() -> {
+            Map<String, DetectorDesconexiones.Visto> vistos = new HashMap<>();
+            AgenteDia.delDia(operacionId, hoy).forEach(v -> vistos.put(v.agenteId,
+                    new DetectorDesconexiones.Visto(v.agenteId, v.agenteNombre, v.primeraVez, v.ultimaVez, v.ausencias)));
+            Map<String, Estado> casos = new HashMap<>();
+            Desconexion.delDia(operacionId, hoy).forEach(d -> casos.put(caso(d.agenteId, d.desde), d.estado));
+            return new Previo(vistos, casos);
         });
-        int umbral = config.wolkvox().minutosDesconexion();
-        int tolerancia = config.wolkvox().minutosToleranciaDesconexion();
-        int enTolerancia = 0;
+        DetectorDesconexiones.Resultado r = DetectorDesconexiones.registrar(previo.vistos(), conectados, ahora);
+        guardarVistos(operacionId, hoy, r.vistos());
+
+        int umbral = config.wolkvox().reportesDesconexion();
         int exceptuados = 0;
         int nuevos = 0;
         int enRevision = 0;
         List<Infraccion> notificar = new ArrayList<>();
-        for (DetectorDesconexiones.Desconectado d : desconectados) {
-            SesionDia s = d.sesion();
-            if (d.minutos() < tolerancia) {
-                enTolerancia++; // margen de error: un reinicio o fallo corto no se notifica
-                continue;
-            }
-            if (activas.excluidoDeDesconexiones(s.agenteId())) {
+        for (DetectorDesconexiones.Visto v : r.desconectados()) {
+            if (activas.excluidoDeDesconexiones(v.agenteId())) {
                 exceptuados++;
                 continue;
             }
-            long segundos = Math.max(0, Duration.between(s.logout(), ahora).toSeconds());
-            Agente agente = new Agente(s.agenteId(), s.nombre(), "Desconectado", segundos, null);
+            long segundos = Math.max(0, Duration.between(v.ultimaVez(), ahora).toSeconds());
+            Agente agente = new Agente(v.agenteId(), v.nombre(), "Desconectado", segundos, null);
             Asignacion asignacion = cap.buscar(agente).orElse(null);
-            Estado estado = casos.get(caso(s.agenteId(), s.logout()));
-            if (estado == null && d.minutos() >= umbral) {
-                String coordinador = asignacion == null ? null
-                        : Textos.vacio(asignacion.coordinador().nombreVisible()) ? null : asignacion.coordinador().nombreVisible();
-                if (crearSiNoExiste(operacionId, s, coordinador, ahora, d.minutos())) {
+            Estado estado = previo.casos().get(caso(v.agenteId(), v.ultimaVez()));
+            if (estado == null && v.ausencias() >= umbral) {
+                String coordinador = asignacion == null || Textos.vacio(asignacion.coordinador().nombreVisible())
+                        ? null : asignacion.coordinador().nombreVisible();
+                if (crearSiNoExiste(operacionId, v, agente.nombreVisible(), coordinador, ahora, segundos / 60)) {
                     nuevos++;
                 }
                 estado = Estado.PENDIENTE;
@@ -127,37 +121,67 @@ public class ServicioDesconexiones {
                 enRevision += estado == Estado.PENDIENTE ? 1 : 0;
                 continue;
             }
-            // Menos del umbral, o excepción denegada: se notifica en este reporte
-            notificar.add(new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(s.logout()), segundos,
-                    umbral * 60L, asignacion));
+            // Menos de 3 reportes seguidos, o excepción denegada: se notifica en este reporte
+            notificar.add(new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(v.ultimaVez()), segundos, 0, asignacion));
         }
-        LOG.infof("Desconexiones: planta del día %d, conectados %d, desconectados %d, menos de %d min %d, a notificar %d, en revisión %d (nuevos %d), con excepción %d",
-                plantaDelDia.size(), ids.size(), desconectados.size(), tolerancia, enTolerancia, notificar.size(), enRevision, nuevos, exceptuados);
-        return new Revision(desconectados.size(), nuevos, exceptuados, enRevision, notificar);
+        LOG.infof("Desconexiones: vistos hoy %d, conectados ahora %d, desconectados %d, a notificar %d, en revisión %d (nuevos %d), con excepción %d",
+                r.vistos().size(), r.vistos().size() - r.desconectados().size(), r.desconectados().size(), notificar.size(),
+                enRevision, nuevos, exceptuados);
+        return new Revision(r.desconectados().size(), nuevos, exceptuados, enRevision, notificar);
+    }
+
+    private void guardarVistos(long operacionId, LocalDate hoy, List<DetectorDesconexiones.Visto> vistos) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            Map<String, AgenteDia> guardados = new HashMap<>();
+            AgenteDia.delDia(operacionId, hoy).forEach(a -> guardados.put(a.agenteId, a));
+            for (DetectorDesconexiones.Visto v : vistos) {
+                AgenteDia a = guardados.get(v.agenteId());
+                if (a == null) {
+                    a = new AgenteDia();
+                    a.operacionId = operacionId;
+                    a.fecha = hoy;
+                    a.agenteId = Textos.recortar(v.agenteId(), 50);
+                    a.primeraVez = v.primeraVez();
+                }
+                a.agenteNombre = Textos.recortar(v.nombre(), 300);
+                a.ultimaVez = v.ultimaVez();
+                a.ausencias = v.ausencias();
+                if (a.id == null) {
+                    a.persist();
+                }
+            }
+        });
+    }
+
+    /** Agentes vistos hoy en los reportes de la operación (para elegir en una excepción). */
+    public List<Agente> vistosHoy(long operacionId) {
+        return QuarkusTransaction.joiningExisting().call(() -> AgenteDia.delDia(operacionId, LocalDate.now(reloj)).stream()
+                .map(a -> new Agente(a.agenteId, a.agenteNombre, "", 0, null)).toList());
     }
 
     private static String caso(String agenteId, LocalDateTime desde) {
         return agenteId.trim() + "|" + desde;
     }
 
-    private boolean crearSiNoExiste(long operacionId, SesionDia s, String coordinador, LocalDateTime ahora, long minutos) {
+    private boolean crearSiNoExiste(long operacionId, DetectorDesconexiones.Visto v, String nombre, String coordinador,
+                                    LocalDateTime ahora, long minutos) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            if (Desconexion.count("operacionId = ?1 and agenteId = ?2 and desde = ?3", operacionId, s.agenteId(), s.logout()) > 0) {
+            if (Desconexion.count("operacionId = ?1 and agenteId = ?2 and desde = ?3", operacionId, v.agenteId(), v.ultimaVez()) > 0) {
                 return false; // ya hay aviso de esta desconexión: no se repite
             }
             Desconexion d = new Desconexion();
             d.operacionId = operacionId;
             d.fecha = ahora.toLocalDate();
-            d.agenteId = s.agenteId();
-            d.agenteNombre = Textos.recortar(s.nombre(), 300);
+            d.agenteId = v.agenteId();
+            d.agenteNombre = Textos.recortar(nombre, 300);
             d.coordinador = Textos.recortar(coordinador, 300);
-            d.desde = s.logout();
+            d.desde = v.ultimaVez();
             d.detectadaEn = ahora;
             d.minutosDetectada = (int) Math.min(Integer.MAX_VALUE, minutos);
             d.estado = Estado.PENDIENTE;
             d.persist();
-            auditoria.registrar("aviso-desconexion", "operacion=" + operacionId + " agente=" + s.agenteId()
-                    + " desde=" + s.logout() + " minutos=" + minutos);
+            auditoria.registrar("aviso-desconexion", "operacion=" + operacionId + " agente=" + v.agenteId()
+                    + " desde=" + v.ultimaVez() + " reportes=" + v.ausencias());
             return true;
         });
     }

@@ -82,10 +82,46 @@ public final class ConversionExporte {
             Map.entry("cod_act_2", "COD02"), Map.entry("comments", "COMENTARIOSACUMULADOS"),
             Map.entry("recall", "DATE_RECALL"), Map.entry("recall_count", "COUNT_RECALL"));
 
+    /** Código de actividad -> descripción (archivo codigos-actividad.csv), para DESC1 y DESC2. */
+    static final Map<String, String> CODIGOS_ACTIVIDAD = cargarCodigos();
+
     /** Encabezado del archivo de exporte, en su orden (siempre estas 51 columnas). */
     static final List<String> ENCABEZADO = COLUMNAS.stream().map(Map.Entry::getKey).toList();
 
     private ConversionExporte() {
+    }
+
+    private static Map<String, String> cargarCodigos() {
+        Map<String, String> codigos = new HashMap<>();
+        try (var in = ConversionExporte.class.getResourceAsStream("/codigos-actividad.csv")) {
+            if (in == null) {
+                LOG.warn("No se encontró codigos-actividad.csv: DESC1 y DESC2 saldrán vacías.");
+                return Map.of();
+            }
+            for (String linea : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                String l = linea.strip();
+                int sep = l.indexOf(';');
+                if (l.isEmpty() || l.startsWith("#") || sep <= 0) {
+                    continue;
+                }
+                codigos.put(l.substring(0, sep).strip(), l.substring(sep + 1).strip());
+            }
+        } catch (IOException e) {
+            LOG.warnf("No se pudo leer codigos-actividad.csv (%s): DESC1 y DESC2 saldrán vacías.", e.getMessage());
+        }
+        return Map.copyOf(codigos);
+    }
+
+    /** Si Wolkvox no manda la descripción, se completa con la tabla de códigos de actividad. */
+    private static void completarDescripcion(Map<Integer, String> valores, String columnaCodigo, String columnaDescripcion) {
+        int desc = ENCABEZADO.indexOf(columnaDescripcion);
+        String codigo = valores.get(ENCABEZADO.indexOf(columnaCodigo));
+        if (codigo != null && !codigo.isBlank() && (valores.get(desc) == null || valores.get(desc).isBlank())) {
+            String d = CODIGOS_ACTIVIDAD.get(codigo.strip());
+            if (d != null) {
+                valores.put(desc, d);
+            }
+        }
     }
 
     /** Clave para comparar nombres de columna sin importar mayúsculas, tildes, guiones ni espacios. */
@@ -258,6 +294,8 @@ public final class ConversionExporte {
                             valores.put(indice, texto(p));
                         }
                     }
+                    completarDescripcion(valores, "COD01", "DESC1");
+                    completarDescripcion(valores, "COD02", "DESC2");
                     for (int c = 0; c < columnas.titulos().size(); c++) {
                         fila.createCell(c).setCellValue(valores.getOrDefault(c, ""));
                     }
