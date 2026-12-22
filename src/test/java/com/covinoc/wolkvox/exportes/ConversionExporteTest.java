@@ -113,6 +113,43 @@ class ConversionExporteTest {
         assertEquals("v-history_dial_tel", fila.get(50));
     }
 
+    /** Nombres que manda un servidor real (tomados del log de un exporte; valores inventados). */
+    @Test
+    void nombresRealesEnInglesQuedanEnSuColumna() throws Exception {
+        List<String> reales = List.of("customer_name", "customer_last_name", "id_type", "customer_id", "age", "gender",
+                "country", "state", "city", "zone", "address", "opt1", "tel1", "email", "agent_id", "date", "calls", "conn_id",
+                "recall", "result", "cod_act", "cod_act_2", "recall_count", "comments");
+        StringBuilder registro = new StringBuilder("{");
+        for (String campo : reales) {
+            registro.append(registro.length() > 1 ? "," : "").append('"').append(campo).append("\":\"v-").append(campo).append('"');
+        }
+        registro.append('}');
+        Path xlsx = carpeta.resolve("reales.xlsx");
+        ConversionExporte.convertir(json("{\"code\":\"200\",\"msg\":\"1 records were found\",\"data\":[" + registro + "]}"), xlsx);
+
+        List<String> encabezado = ConversionExporte.ENCABEZADO;
+        List<String> fila = leer(xlsx).get(1);
+        java.util.function.Function<String, String> en = col -> fila.get(encabezado.indexOf(col));
+        assertEquals("v-customer_name", en.apply("NOMBRE"));
+        assertEquals("v-customer_last_name", en.apply("APELLIDO"));
+        assertEquals("v-id_type", en.apply("TIPOID"));
+        assertEquals("v-customer_id", en.apply("ID"));
+        assertEquals("v-state", en.apply("DEPARTAMENTO"));
+        assertEquals("v-address", en.apply("DIRECCION"));
+        assertEquals("v-agent_id", en.apply("AGENTE"));
+        assertEquals("v-result", en.apply("RESULTADOREG"));
+        assertEquals("v-date", en.apply("FECHAFINREG"));
+        assertEquals("v-calls", en.apply("LLAMADAS"));
+        assertEquals("v-conn_id", en.apply("IDCALL"));
+        assertEquals("v-cod_act", en.apply("COD01"));
+        assertEquals("v-cod_act_2", en.apply("COD02"));
+        assertEquals("v-comments", en.apply("COMENTARIOSACUMULADOS"));
+        assertEquals("v-recall", en.apply("DATE_RECALL"));
+        assertEquals("v-recall_count", en.apply("COUNT_RECALL"));
+        assertEquals("v-opt1", en.apply("OPT1"));
+        assertEquals("v-email", en.apply("EMAIL"));
+    }
+
     @Test
     void totalDelMensajeMayorQueLoRecibidoEsIncompleto() throws Exception {
         ResumenExporte r = ConversionExporte.convertir(json("""

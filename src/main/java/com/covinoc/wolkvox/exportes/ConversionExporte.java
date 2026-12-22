@@ -68,6 +68,20 @@ public final class ConversionExporte {
             Map.entry("COUNT_RECALL", "rellamada_count"), Map.entry("TEL_RECALL", "rellamada_tel"),
             Map.entry("LAST_DIAL_TEL", "last_dial_tele"), Map.entry("HISTORY_TEL", "history_dial_tel"));
 
+    /**
+     * Nombres en inglés con los que los servidores reales mandan algunos campos (vistos en el log de un
+     * exporte real). Se aceptan además de los de la documentación.
+     */
+    static final Map<String, String> NOMBRES_REALES = Map.ofEntries(
+            Map.entry("customer_name", "NOMBRE"), Map.entry("customer_last_name", "APELLIDO"),
+            Map.entry("id_type", "TIPOID"), Map.entry("customer_id", "ID"), Map.entry("age", "EDAD"),
+            Map.entry("gender", "SEXO"), Map.entry("country", "PAIS"), Map.entry("state", "DEPARTAMENTO"),
+            Map.entry("city", "CIUDAD"), Map.entry("zone", "ZONA"), Map.entry("address", "DIRECCION"),
+            Map.entry("agent_id", "AGENTE"), Map.entry("result", "RESULTADOREG"), Map.entry("date", "FECHAFINREG"),
+            Map.entry("calls", "LLAMADAS"), Map.entry("conn_id", "IDCALL"), Map.entry("cod_act", "COD01"),
+            Map.entry("cod_act_2", "COD02"), Map.entry("comments", "COMENTARIOSACUMULADOS"),
+            Map.entry("recall", "DATE_RECALL"), Map.entry("recall_count", "COUNT_RECALL"));
+
     /** Encabezado del archivo de exporte, en su orden (siempre estas 51 columnas). */
     static final List<String> ENCABEZADO = COLUMNAS.stream().map(Map.Entry::getKey).toList();
 
@@ -94,6 +108,7 @@ public final class ConversionExporte {
             porClave.put(clave(COLUMNAS.get(i).getValue()), i);
             porClave.putIfAbsent(clave(COLUMNAS.get(i).getKey()), i);
         }
+        NOMBRES_REALES.forEach((campo, columna) -> porClave.put(clave(campo), ENCABEZADO.indexOf(columna)));
         Map<String, Integer> indice = new HashMap<>();
         Set<Integer> usados = new HashSet<>();
         List<String> sinEncabezado = new ArrayList<>();
