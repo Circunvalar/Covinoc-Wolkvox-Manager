@@ -94,9 +94,9 @@ class ExportesTest {
                 // Formato del servidor real: registros en "data" y total en "msg"
                 case "api=campaign_15&campaign_id=1021" -> responder(ex, 200, """
                         {"code":200,"error":null,"msg":"3 records were found","data":[
-                          {"nombre":"Ana","id":"00123","tel1":"3001234567"},
-                          {"nombre":"Luis","id":"045","tel1":"3007654321"},
-                          {"nombre":"Eva","id":"9","tel1":null}]}""");
+                          {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567"},
+                          {"nombre_cliente":"Luis","id_cliente":"045","tel1":"3007654321"},
+                          {"nombre_cliente":"Eva","id_cliente":"9","tel1":null}]}""");
                 case "api=campaign_15&campaign_id=1034" -> responder(ex, 200, """
                         {"code":"200","total_records":"65000","campaign_id":"1034","records":[{"nombre_cliente":"Sol"}]}""");
                 case "api=campaign_15&campaign_id=1050" -> responder(ex, 500, "error interno");

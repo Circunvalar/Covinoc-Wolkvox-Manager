@@ -75,6 +75,7 @@ public class ServicioDesconexiones {
      * todo corresponde al mismo momento. Por cada agente de la planta del día que no está conectado:
      * <ul>
      *   <li>con excepción "no avisar desconexiones" de hoy: no se notifica;</li>
+     *   <li>menos de la tolerancia (3 min): no se notifica (reinicios o fallos cortos);</li>
      *   <li>menos del umbral (30 min): se notifica en este reporte;</li>
      *   <li>al llegar al umbral: pasa a revisión (campana) y deja de notificarse mientras se revisa;</li>
      *   <li>si el analista aprueba la excepción: no se notifica más en el día;</li>
@@ -94,12 +95,18 @@ public class ServicioDesconexiones {
             return m;
         });
         int umbral = config.wolkvox().minutosDesconexion();
+        int tolerancia = config.wolkvox().minutosToleranciaDesconexion();
+        int enTolerancia = 0;
         int exceptuados = 0;
         int nuevos = 0;
         int enRevision = 0;
         List<Infraccion> notificar = new ArrayList<>();
         for (DetectorDesconexiones.Desconectado d : desconectados) {
             SesionDia s = d.sesion();
+            if (d.minutos() < tolerancia) {
+                enTolerancia++; // margen de error: un reinicio o fallo corto no se notifica
+                continue;
+            }
             if (activas.excluidoDeDesconexiones(s.agenteId())) {
                 exceptuados++;
                 continue;
@@ -124,8 +131,8 @@ public class ServicioDesconexiones {
             notificar.add(new Infraccion(agente, TipoRegla.DESCONEXION, HORA.format(s.logout()), segundos,
                     umbral * 60L, asignacion));
         }
-        LOG.infof("Desconexiones: planta del día %d, conectados %d, desconectados %d, a notificar %d, en revisión %d (nuevos %d), con excepción %d",
-                plantaDelDia.size(), ids.size(), desconectados.size(), notificar.size(), enRevision, nuevos, exceptuados);
+        LOG.infof("Desconexiones: planta del día %d, conectados %d, desconectados %d, menos de %d min %d, a notificar %d, en revisión %d (nuevos %d), con excepción %d",
+                plantaDelDia.size(), ids.size(), desconectados.size(), tolerancia, enTolerancia, notificar.size(), enRevision, nuevos, exceptuados);
         return new Revision(desconectados.size(), nuevos, exceptuados, enRevision, notificar);
     }
 

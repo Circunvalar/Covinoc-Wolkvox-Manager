@@ -57,9 +57,9 @@ class ConversionExporteTest {
     void respuestaRealConDataYTotalEnElMensaje() throws Exception {
         Path origen = json("""
                 {"code":200,"error":null,"msg":"3 records were found","data":[
-                  {"nombre":"Ana","id":"00123"},
-                  {"nombre":"Luis","id":"045"},
-                  {"nombre":"Eva","id":"7","tel1":"300"}]}""");
+                  {"nombre_cliente":"Ana","id_cliente":"00123"},
+                  {"nombre_cliente":"Luis","id_cliente":"045"},
+                  {"nombre_cliente":"Eva","id_cliente":"7","tel1":"300"}]}""");
         Path xlsx = carpeta.resolve("real.xlsx");
 
         ResumenExporte r = ConversionExporte.convertir(origen, xlsx);
@@ -72,6 +72,45 @@ class ConversionExporteTest {
         assertEquals("Eva", eva.get(0));
         assertEquals("7", eva.get(3));
         assertEquals("300", eva.get(ConversionExporte.ENCABEZADO.indexOf("TEL1")));
+    }
+
+    /** Los 51 campos con los nombres y el orden de la documentación oficial de campaign_15. */
+    private static final List<String> CAMPOS_WOLKVOX = List.of(
+            "nombre_cliente", "apellido_cliente", "tipo_doc", "id_cliente", "edad", "sexo", "pais", "departamento", "ciudad",
+            "zona", "direccion", "opt1", "opt2", "opt3", "opt4", "opt5", "opt6", "opt7", "opt8", "opt9", "opt10", "opt11",
+            "opt12", "tel1", "tel2", "tel3", "tel4", "tel5", "tel6", "tel7", "tel8", "tel9", "tel10", "tel_extra", "id_agent",
+            "resultado", "fecha", "llamadas", "id_call", "cod_rslt1", "description_cod1", "cod_rslt2", "description_cod2",
+            "comentarios", "rellamada", "rellamada_count", "email", "rellamada_tel", "last_dial_tele", "history_dial_tel",
+            "rellamada_info");
+
+    @Test
+    void los51CamposDeWolkvoxQuedanEnSuColumnaYEnElOrdenDelEncabezado() throws Exception {
+        StringBuilder registro = new StringBuilder("{");
+        for (String campo : CAMPOS_WOLKVOX) {
+            registro.append(registro.length() > 1 ? "," : "").append('"').append(campo).append("\":\"v-").append(campo).append('"');
+        }
+        registro.append('}');
+        Path xlsx = carpeta.resolve("completo.xlsx");
+        ConversionExporte.convertir(json("{\"code\":\"200\",\"msg\":\"1 records were found\",\"data\":[" + registro + "]}"), xlsx);
+
+        List<List<String>> filas = leer(xlsx);
+        assertEquals(51, ConversionExporte.ENCABEZADO.size());
+        assertEquals(List.of("NOMBRE", "APELLIDO", "TIPOID", "ID", "EDAD", "SEXO", "PAIS", "DEPARTAMENTO", "CIUDAD", "ZONA",
+                "DIRECCION", "OPT1", "OPT2", "OPT3", "OPT4", "OPT5", "OPT6", "OPT7", "OPT8", "OPT9", "OPT10", "OPT11", "OPT12",
+                "TEL1", "TEL2", "TEL3", "TEL4", "TEL5", "TEL6", "TEL7", "TEL8", "TEL9", "TEL10", "OTROSTEL", "EMAIL",
+                "RECALL-INFO", "AGENTE", "RESULTADOREG", "FECHAFINREG", "LLAMADAS", "IDCALL", "COD01", "DESC1", "COD02", "DESC2",
+                "COMENTARIOSACUMULADOS", "DATE_RECALL", "COUNT_RECALL", "TEL_RECALL", "LAST_DIAL_TEL", "HISTORY_TEL"), filas.get(0));
+        List<String> fila = filas.get(1);
+        assertEquals(51, fila.size());
+        assertTrue(fila.stream().noneMatch(String::isEmpty), "ninguna columna vacía: " + fila);
+        assertEquals(51, new java.util.HashSet<>(fila).size(), "cada campo en una sola columna");
+        assertEquals("v-nombre_cliente", fila.get(0));
+        assertEquals("v-id_cliente", fila.get(3));
+        assertEquals("v-tel_extra", fila.get(33));
+        assertEquals("v-email", fila.get(34));
+        assertEquals("v-rellamada_info", fila.get(35));
+        assertEquals("v-id_agent", fila.get(36));
+        assertEquals("v-history_dial_tel", fila.get(50));
     }
 
     @Test
@@ -87,8 +126,8 @@ class ConversionExporteTest {
     void encabezadoDeWolkvoxYUnaFilaPorRegistro() throws Exception {
         Path origen = json("""
                 {"code":"200","total_records":"2","campaign_id":"1021","records":[
-                  {"tel1":"3001234567","ID":"00123","Nombre":"Ana","recall_info":"r","opt1":""},
-                  {"tel1":null,"ID":"045","Nombre":"Luis","recall_info":"","opt1":"x","nuevo":7}]}""");
+                  {"tel1":"3001234567","id_cliente":"00123","nombre_cliente":"Ana","rellamada_info":"r","opt1":""},
+                  {"tel1":null,"id_cliente":"045","nombre_cliente":"Luis","rellamada_info":"","opt1":"x","nuevo":7}]}""");
         Path xlsx = carpeta.resolve("salida.xlsx");
 
         ResumenExporte r = ConversionExporte.convertir(origen, xlsx);

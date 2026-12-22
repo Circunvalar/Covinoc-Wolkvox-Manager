@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Excepciones del día y desconexiones (CP-59 a CP-63, CP-69) con Wolkvox y Teams simulados.
  * Planta del día (Login - Logout): 1001 y 1002 conectados; 1003 salió hace 45 min, 1004 hace 10 min
- * y 1005 hace 50 min. En el tiempo real solo están 1001 (Break 40 min) y 1002.
+ * 1005 hace 50 min y 1006 hace 2 min (margen de error). En el tiempo real solo están 1001 (Break 40 min) y 1002.
  */
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -59,10 +59,10 @@ class DesconexionesTest {
                   {"agent_id":"1002","agent_name":"Agente Dos (2)","agent_status":"Ready","time_state_now":"00:01:00"}]}"""));
         simulado.createContext("/api/v2/reports_manager.php", ex -> {
             consultasLoginLogout.add(ex.getRequestURI().getRawQuery());
-            responder(ex, "{\"code\":\"200\",\"error\":null,\"msg\":\"5 records were found\",\"data\":["
+            responder(ex, "{\"code\":\"200\",\"error\":null,\"msg\":\"6 records were found\",\"data\":["
                     + fila("1001", ahora.minusMinutes(1)) + "," + fila("1002", ahora.minusMinutes(2)) + ","
                     + fila("1003", ahora.minusMinutes(45)) + "," + fila("1004", ahora.minusMinutes(10)) + ","
-                    + fila("1005", ahora.minusMinutes(50)) + "]}");
+                    + fila("1005", ahora.minusMinutes(50)) + "," + fila("1006", ahora.minusMinutes(2)) + "]}");
         });
         simulado.createContext("/teams", ex -> {
             recibidosTeams.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -111,7 +111,7 @@ class DesconexionesTest {
                 .multiPart("archivo", "planta.xlsx", planta(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .multiPart("columnaId", "Documento").multiPart("columnaNombre", "Asesor")
                 .multiPart("columnaCoordinador", "Supervisor").multiPart("columnaCorreo", "Mail")
-                .post(ruta("/planta")).then().statusCode(200).body("agentes", equalTo(5));
+                .post(ruta("/planta")).then().statusCode(200).body("agentes", equalTo(6));
     }
 
     @Test
@@ -141,6 +141,7 @@ class DesconexionesTest {
         assertTrue(tarjeta.contains("🔌 Agentes desconectados"), tarjeta);
         assertTrue(tarjeta.contains("AGENTE 1004") && tarjeta.contains("lleva 10 min"), "10 minutos: se notifica");
         assertFalse(tarjeta.contains("AGENTE 1003") || tarjeta.contains("AGENTE 1005"), "en revisión: no se notifica");
+        assertFalse(tarjeta.contains("AGENTE 1006"), "menos de 3 minutos: margen de error, no se notifica");
         assertTrue(tarjeta.contains("<at>Laura Coordinadora</at>"), "etiqueta al coordinador");
         assertFalse(tarjeta.contains("Límite"), "la desconexión no muestra límite");
 
@@ -210,7 +211,7 @@ class DesconexionesTest {
     @Order(8)
     void agentesDelDiaParaElegirEnUnaExcepcion() {
         given().get(ruta("/agentes-del-dia")).then().statusCode(200)
-                .body("", hasSize(5))
+                .body("", hasSize(6))
                 .body("agenteId", hasItem("1004"));
     }
 
@@ -223,7 +224,7 @@ class DesconexionesTest {
             for (int c = 0; c < encabezado.length; c++) {
                 fila0.createCell(c).setCellValue(encabezado[c]);
             }
-            for (int i = 1; i <= 5; i++) {
+            for (int i = 1; i <= 6; i++) {
                 var fila = hoja.createRow(i);
                 fila.createCell(0).setCellValue("100" + i);
                 fila.createCell(1).setCellValue("Agente " + i);

@@ -126,6 +126,10 @@ public interface ConfigAlertas {
         @WithDefault("30")
         int minutosDesconexion();
 
+        /** Margen de error: desconexiones de menos de estos minutos no se notifican (reinicios o fallos cortos). */
+        @WithDefault("3")
+        int minutosToleranciaDesconexion();
+
         /**
          * URL para consultar las skills de un agente ({servidor}, {agente}). Vacía = no se consulta.
          * Depende de la API habilitada en Wolkvox, por eso no tiene valor por defecto.

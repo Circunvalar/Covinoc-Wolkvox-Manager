@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
 /**
  * Convierte la respuesta de campaign.php?api=campaign_15 (guardada en un archivo temporal) en un
  * Excel, sin cargar todo en memoria: una primera lectura junta las columnas (incluidas las que traiga
- * solo algún registro) y una segunda escribe las filas con el encabezado de Wolkvox ({@link #ENCABEZADO}).
+ * solo algún registro) y una segunda escribe las filas con las 51 columnas de {@link #COLUMNAS}.
  * Todos los valores se escriben como texto para no perder ceros a la izquierda (documentos, teléfonos).
  */
 public final class ConversionExporte {
@@ -44,13 +44,32 @@ public final class ConversionExporte {
     private static final Pattern TOTAL_EN_MENSAJE = Pattern.compile("(\\d+)\\s+records?\\s+(?:were|was)\\s+found", Pattern.CASE_INSENSITIVE);
     private static final Logger LOG = Logger.getLogger(ConversionExporte.class);
 
-    /** Encabezado del archivo de exporte de Wolkvox, en su orden. */
-    static final List<String> ENCABEZADO = List.of(
-            "NOMBRE", "APELLIDO", "TIPOID", "ID", "EDAD", "SEXO", "PAIS", "DEPARTAMENTO", "CIUDAD", "ZONA", "DIRECCION",
-            "OPT1", "OPT2", "OPT3", "OPT4", "OPT5", "OPT6", "OPT7", "OPT8", "OPT9", "OPT10", "OPT11", "OPT12",
-            "TEL1", "TEL2", "TEL3", "TEL4", "TEL5", "TEL6", "TEL7", "TEL8", "TEL9", "TEL10", "OTROSTEL", "EMAIL",
-            "RECALL-INFO", "AGENTE", "RESULTADOREG", "FECHAFINREG", "LLAMADAS", "IDCALL", "COD01", "DESC1", "COD02", "DESC2",
-            "COMENTARIOSACUMULADOS", "DATE_RECALL", "COUNT_RECALL", "TEL_RECALL", "LAST_DIAL_TEL", "HISTORY_TEL");
+    /**
+     * Las 51 columnas del exporte, en su orden, con el campo de Wolkvox que va en cada una. Los nombres de
+     * los campos son los de la documentación oficial de campaign.php?api=campaign_15 (colección "wolkvox
+     * APIs" de Postman), que llegan en otro orden.
+     */
+    static final List<Map.Entry<String, String>> COLUMNAS = List.of(
+            Map.entry("NOMBRE", "nombre_cliente"), Map.entry("APELLIDO", "apellido_cliente"), Map.entry("TIPOID", "tipo_doc"),
+            Map.entry("ID", "id_cliente"), Map.entry("EDAD", "edad"), Map.entry("SEXO", "sexo"), Map.entry("PAIS", "pais"),
+            Map.entry("DEPARTAMENTO", "departamento"), Map.entry("CIUDAD", "ciudad"), Map.entry("ZONA", "zona"),
+            Map.entry("DIRECCION", "direccion"),
+            Map.entry("OPT1", "opt1"), Map.entry("OPT2", "opt2"), Map.entry("OPT3", "opt3"), Map.entry("OPT4", "opt4"),
+            Map.entry("OPT5", "opt5"), Map.entry("OPT6", "opt6"), Map.entry("OPT7", "opt7"), Map.entry("OPT8", "opt8"),
+            Map.entry("OPT9", "opt9"), Map.entry("OPT10", "opt10"), Map.entry("OPT11", "opt11"), Map.entry("OPT12", "opt12"),
+            Map.entry("TEL1", "tel1"), Map.entry("TEL2", "tel2"), Map.entry("TEL3", "tel3"), Map.entry("TEL4", "tel4"),
+            Map.entry("TEL5", "tel5"), Map.entry("TEL6", "tel6"), Map.entry("TEL7", "tel7"), Map.entry("TEL8", "tel8"),
+            Map.entry("TEL9", "tel9"), Map.entry("TEL10", "tel10"), Map.entry("OTROSTEL", "tel_extra"),
+            Map.entry("EMAIL", "email"), Map.entry("RECALL-INFO", "rellamada_info"), Map.entry("AGENTE", "id_agent"),
+            Map.entry("RESULTADOREG", "resultado"), Map.entry("FECHAFINREG", "fecha"), Map.entry("LLAMADAS", "llamadas"),
+            Map.entry("IDCALL", "id_call"), Map.entry("COD01", "cod_rslt1"), Map.entry("DESC1", "description_cod1"),
+            Map.entry("COD02", "cod_rslt2"), Map.entry("DESC2", "description_cod2"),
+            Map.entry("COMENTARIOSACUMULADOS", "comentarios"), Map.entry("DATE_RECALL", "rellamada"),
+            Map.entry("COUNT_RECALL", "rellamada_count"), Map.entry("TEL_RECALL", "rellamada_tel"),
+            Map.entry("LAST_DIAL_TEL", "last_dial_tele"), Map.entry("HISTORY_TEL", "history_dial_tel"));
+
+    /** Encabezado del archivo de exporte, en su orden (siempre estas 51 columnas). */
+    static final List<String> ENCABEZADO = COLUMNAS.stream().map(Map.Entry::getKey).toList();
 
     private ConversionExporte() {
     }
@@ -61,17 +80,19 @@ public final class ConversionExporte {
     }
 
     /**
-     * Columnas del Excel: exactamente el encabezado de Wolkvox. Cada campo del JSON va en la columna de
-     * igual nombre; los que no estén en el encabezado no se escriben (solo se anota su nombre en el log).
+     * Columnas del Excel: exactamente las 51 del encabezado, en su orden. Cada campo del JSON va en su
+     * columna según {@link #COLUMNAS}; los que no estén ahí no se escriben (solo se anota su nombre en el log).
      */
     record Distribucion(List<String> titulos, Map<String, Integer> indicePorCampo) {
     }
 
     static Distribucion distribuir(Iterable<String> camposJson) {
         List<String> titulos = ENCABEZADO;
+        // Cada columna se reconoce por el nombre del campo de Wolkvox o por su propio nombre
         Map<String, Integer> porClave = new HashMap<>();
-        for (int i = 0; i < ENCABEZADO.size(); i++) {
-            porClave.put(clave(ENCABEZADO.get(i)), i);
+        for (int i = 0; i < COLUMNAS.size(); i++) {
+            porClave.put(clave(COLUMNAS.get(i).getValue()), i);
+            porClave.putIfAbsent(clave(COLUMNAS.get(i).getKey()), i);
         }
         Map<String, Integer> indice = new HashMap<>();
         Set<Integer> usados = new HashSet<>();
