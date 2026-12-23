@@ -195,7 +195,9 @@ function EnvioAutomatico({ datos, alGuardar }: { datos: ConfigAvance; alGuardar:
   const destino = datos.enlacePropio ? 'su propio enlace de Teams' : datos.hayEnlaceAlertas ? 'el mismo enlace de las alertas' : 'sin enlace de Teams';
   return (
     <Seccion titulo="Envío automático a Teams"
-      descripcion="Envía la tabla del avance general (las campañas marcadas) al grupo de Teams en horas fijas del reloj, solo dentro del horario.">
+      descripcion={<>Envía la tabla del avance general (las campañas marcadas) al grupo de Teams en horas fijas del reloj, solo dentro del horario.
+        Para cambiar cómo se ve (por asesor o por coordinador, columnas, colores…) ve a{' '}
+        <Anchor component={Link} to={`/operacion/${op.id}/avance/mensaje`}>Mensaje de Teams</Anchor>.</>}>
       <Datos filas={[
         ['Estado', datos.automatico
           ? <Badge color="teal" variant="light">Activo · {FRECUENCIAS.find((f) => f.value === String(datos.cadaMinutos))?.label ?? `cada ${datos.cadaMinutos} min`}</Badge>

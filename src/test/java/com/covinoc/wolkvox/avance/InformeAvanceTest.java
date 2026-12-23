@@ -154,43 +154,135 @@ class InformeAvanceTest {
         }
     }
 
-    @Test
-    void tarjetaConTablaYSePartePorTamano() throws Exception {
-        List<byte[]> pocos = TarjetaAvance.mensajes(mixto(6));
-        assertEquals(1, pocos.size());
-        JsonNode tarjeta = JSON.readTree(pocos.get(0)).get("attachments").get(0).get("content");
-        assertEquals("1.5", tarjeta.get("version").asText());
-        String texto = tarjeta.toString();
-        assertTrue(texto.contains("\"type\":\"Table\""));
-        assertTrue(texto.contains("Bases asignadas") && texto.contains("Bases free") && texto.contains("Por coordinador"));
-        assertTrue(texto.contains("\"style\":\"attention\"") && texto.contains("\"style\":\"good\""));
+    private static JsonNode tarjeta(byte[] mensaje) throws Exception {
+        return JSON.readTree(mensaje).get("attachments").get(0).get("content");
+    }
 
-        List<byte[]> muchos = TarjetaAvance.mensajes(mixto(150));
-        assertTrue(muchos.size() > 1, "150 agentes no caben en una sola tarjeta");
-        for (int n = 0; n < muchos.size(); n++) {
-            assertTrue(muchos.get(n).length <= 28_000, "cada mensaje cabe en Teams");
-            assertTrue(new String(muchos.get(n), java.nio.charset.StandardCharsets.UTF_8)
-                    .contains("parte " + (n + 1) + " de " + muchos.size()));
-        }
-        int filas = 0;
-        for (byte[] m : muchos) {
-            for (JsonNode b : JSON.readTree(m).get("attachments").get(0).get("content").get("body")) {
-                if ("Table".equals(b.path("type").asText()) && b.get("rows").get(0).toString().contains("NOMBRE")
-                        && b.get("rows").get(0).toString().contains("CARGADOS")) {
-                    filas += b.get("rows").size() - 1;
+    /** Filas de datos (sin encabezado) de la tabla cuyo encabezado contiene ese texto. */
+    private static List<List<String>> filas(JsonNode tarjeta, String encabezado) {
+        List<List<String>> r = new ArrayList<>();
+        tarjeta.findParents("rows").forEach(t -> {
+            if ("Table".equals(t.path("type").asText()) && t.get("rows").get(0).toString().contains(encabezado)) {
+                for (int i = 1; i < t.get("rows").size(); i++) {
+                    List<String> celdas = new ArrayList<>();
+                    t.get("rows").get(i).get("cells").forEach(c -> celdas.add(c.get("items").get(0).get("text").asText()));
+                    r.add(celdas);
                 }
             }
+        });
+        return r;
+    }
+
+    @Test
+    void mensajeDeFabricaConTablasColoresYEtiquetas() throws Exception {
+        MensajeAvance.Resultado r = MensajeAvance.armar(EjemploAvance.informe("Cobranza", AHORA, true), PlantillaAvance.porDefecto());
+        assertEquals(1, r.mensajes().size());
+        JsonNode t = tarjeta(r.mensajes().get(0));
+        assertEquals("1.5", t.get("version").asText());
+        String texto = t.toString();
+        assertTrue(texto.contains("Bases asignadas") && texto.contains("Bases free") && texto.contains("Por coordinador"));
+        assertTrue(texto.contains("\"style\":\"attention\"") && texto.contains("\"style\":\"good\""));
+        assertTrue(texto.contains("Cobranza · 2026-12-23 10:00"));
+        assertTrue(texto.contains("Coordinadores: <at>Jorge Ramírez</at>, <at>Laura Martínez</at>, Sin planta"));
+        JsonNode entidades = t.get("msteams").get("entities");
+        assertEquals(2, entidades.size(), "los dos coordinadores con correo quedan etiquetados");
+        assertEquals("laura.martinez@empresa.com", entidades.get(1).get("mentioned").get("id").asText());
+        assertEquals(List.of("1002", "Luis Pérez", "Laura Martínez", "45", "40", "5", "11%"),
+                filas(t, "CARGADOS").stream().filter(f -> f.get(0).equals("1002")).findFirst().orElseThrow());
+        assertEquals("Total", filas(t, "CAMPAÑA").get(2).get(1));
+        assertTrue(r.advertencias().isEmpty(), r.advertencias().toString());
+    }
+
+    @Test
+    void unMensajePorCoordinadorSoloConLosElegidos() throws Exception {
+        PlantillaAvance d = PlantillaAvance.porDefecto();
+        PlantillaAvance p = new PlantillaAvance(d.modo(), d.titulo(), d.colorTitulo(), d.subtitulo(), d.mensaje(),
+                PlantillaAvance.Envio.POR_COORDINADOR, List.of("laura martinez", "Jorge Ramírez"), d.lineaCoordinadores(),
+                d.encabezadoCoordinador(), d.bloques(), d.orden(), d.soloPorDebajoDe(), d.colores(), 10, 30, "", null);
+        MensajeAvance.Resultado r = MensajeAvance.armar(EjemploAvance.informe("Cobranza", AHORA, true), p);
+        assertEquals(2, r.mensajes().size(), "uno por cada coordinador elegido (Sin planta no)");
+        JsonNode jorge = tarjeta(r.mensajes().get(0));
+        assertTrue(jorge.toString().contains("Coordinador: <at>Jorge Ramírez</at>"));
+        assertEquals(1, jorge.get("msteams").get("entities").size());
+        assertTrue(filas(jorge, "NOMBRE").stream().allMatch(f -> f.get(2).equals("Jorge Ramírez")));
+        assertFalse(jorge.toString().contains("Laura Martínez"));
+        JsonNode laura = tarjeta(r.mensajes().get(1));
+        assertEquals("laura.martinez@empresa.com", laura.get("msteams").get("entities").get(0).get("mentioned").get("id").asText());
+    }
+
+    @Test
+    void columnasFiltroOrdenYColoresFijos() throws Exception {
+        PlantillaAvance d = PlantillaAvance.porDefecto();
+        List<PlantillaAvance.Bloque> bloques = new ArrayList<>();
+        for (PlantillaAvance.Bloque b : d.bloques()) {
+            if (b.tipo() == PlantillaAvance.TipoBloque.ASESORES) {
+                List<PlantillaAvance.Columna> cols = new ArrayList<>();
+                cols.add(new PlantillaAvance.Columna("porcentaje", "AVANCE", true));
+                cols.add(new PlantillaAvance.Columna("nombre", "ASESOR", true));
+                cols.add(new PlantillaAvance.Columna("ext", "EXT", false));
+                bloques.add(new PlantillaAvance.Bloque(b.tipo(), "Quiénes van atrás", true, cols));
+            } else {
+                bloques.add(new PlantillaAvance.Bloque(b.tipo(), b.titulo(), false, b.columnas()));
+            }
+        }
+        PlantillaAvance p = new PlantillaAvance(d.modo(), "Avance {fecha}", d.colorTitulo(), "", "Hola equipo", PlantillaAvance.Envio.UNO,
+                List.of(), "", d.encabezadoCoordinador(), bloques, PlantillaAvance.Orden.MAYOR_PORCENTAJE, 60,
+                PlantillaAvance.Colores.FIJO, 20, 50, "Pie {total_porcentaje}", null);
+        JsonNode t = tarjeta(MensajeAvance.armar(EjemploAvance.informe("Cobranza", AHORA, true), p).mensajes().get(0));
+        String texto = t.toString();
+        assertTrue(texto.contains("Avance 2026-12-23") && texto.contains("Hola equipo") && texto.contains("Pie 42%"));
+        assertFalse(texto.contains("Bases free") || texto.contains("Coordinadores:"), "lo oculto no sale");
+        List<List<String>> filas = filas(t, "ASESOR");
+        // 1001 = 75% queda fuera del filtro (< 60%); el resto de mayor a menor
+        assertEquals(4, filas.size(), "María 57%, Pedro 40%, 1006 33% y Luis 11%");
+        assertEquals(List.of("57%", "María Rojas"), filas.get(0));
+        assertEquals(List.of("11%", "Luis Pérez"), filas.get(3));
+        assertTrue(texto.contains("\"style\":\"warning\""), "57% con rangos fijos 20/50 es verde y 40% amarillo");
+        assertEquals(1, t.findParents("rows").size(), "solo una tabla");
+    }
+
+    @Test
+    void jsonAvanzadoConVariablesYListas() throws Exception {
+        String json = """
+                {"type":"AdaptiveCard","version":"1.5","body":[
+                  {"type":"TextBlock","text":"Total ${total_gestionados}/${total_cargados} (${total_porcentaje}) ${coordinadores}"},
+                  {"type":"TextBlock","$data":"${lista_asesores}","$when":"${hay_asesores}","text":"${nombre}: ${porcentaje}"}]}""";
+        PlantillaAvance d = PlantillaAvance.porDefecto();
+        PlantillaAvance p = new PlantillaAvance(com.covinoc.wolkvox.tarjeta.PlantillaTarjeta.Modo.AVANZADO, d.titulo(), d.colorTitulo(),
+                d.subtitulo(), d.mensaje(), d.envio(), d.coordinadores(), d.lineaCoordinadores(), d.encabezadoCoordinador(),
+                d.bloques(), d.orden(), null, d.colores(), 10, 30, "", json);
+        JsonNode t = tarjeta(MensajeAvance.armar(EjemploAvance.informe("Cobranza", AHORA, true), p).mensajes().get(0));
+        assertTrue(t.toString().contains("Total 125/300 (42%)"));
+        assertTrue(t.toString().contains("Luis Pérez: 11%"));
+        assertEquals(2, t.get("msteams").get("entities").size(), "etiqueta aunque sea JSON propio");
+        PlantillaAvance mala = new PlantillaAvance(com.covinoc.wolkvox.tarjeta.PlantillaTarjeta.Modo.AVANZADO, "", null, "", "",
+                null, null, null, null, null, null, null, null, 0, 0, null, "{\"type\":\"Otra\"}");
+        assertThrows(com.covinoc.wolkvox.error.ValidacionException.class, () -> ServicioAvance.validarPlantilla(mala));
+    }
+
+    @Test
+    void sePartePorTamanoSinPerderAgentes() throws Exception {
+        List<byte[]> pocos = MensajeAvance.armar(mixto(6), PlantillaAvance.porDefecto()).mensajes();
+        assertEquals(1, pocos.size());
+        List<byte[]> muchos = MensajeAvance.armar(mixto(150), PlantillaAvance.porDefecto()).mensajes();
+        assertTrue(muchos.size() > 1, "150 agentes no caben en una sola tarjeta");
+        int filas = 0;
+        for (int n = 0; n < muchos.size(); n++) {
+            assertTrue(muchos.get(n).length <= 28_000, "cada mensaje cabe en Teams");
+            JsonNode t = tarjeta(muchos.get(n));
+            assertTrue(t.toString().contains("parte " + (n + 1) + " de " + muchos.size()));
+            filas += filas(t, "PENDIENTE").stream().filter(f -> f.size() == 7 && f.get(0).startsWith("6")).count();
         }
         assertEquals(150, filas, "no se pierde ningún agente al partir");
     }
 
     @Test
     void colorRelativoComoLaEscalaDeExcel() {
-        double[] r = {0.0, 0.4};
-        assertEquals("attention", TarjetaAvance.color(0.0, r));
-        assertEquals("warning", TarjetaAvance.color(0.2, r));
-        assertEquals("good", TarjetaAvance.color(0.4, r));
-        assertEquals("attention", TarjetaAvance.color(0, new double[]{0, 0}));
-        assertEquals("21%", TarjetaAvance.pct(0.2127));
+        PlantillaAvance p = PlantillaAvance.porDefecto();
+        assertEquals("attention", MensajeAvance.color(p, 0.0, 0, 0.4));
+        assertEquals("warning", MensajeAvance.color(p, 0.2, 0, 0.4));
+        assertEquals("good", MensajeAvance.color(p, 0.4, 0, 0.4));
+        assertEquals("attention", MensajeAvance.color(p, 0, 0, 0));
+        assertEquals("21%", MensajeAvance.pct(0.2127));
     }
 }

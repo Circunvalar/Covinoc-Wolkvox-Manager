@@ -449,3 +449,54 @@ export interface EnvioAvance {
   agentes: number;
   avisos: string[];
 }
+
+/** Plantilla del mensaje del avance en Teams. */
+export type TipoBloqueAvance = 'CAMPANAS' | 'ASESORES' | 'FREE' | 'COORDINADORES';
+export type OrdenAvance = 'COORDINADOR' | 'MENOR_PORCENTAJE' | 'MAYOR_PORCENTAJE' | 'MAS_GESTIONADOS' | 'NOMBRE';
+export type ColoresAvance = 'RELATIVO' | 'FIJO' | 'NINGUNO';
+
+export interface ColumnaAvance {
+  campo: string;
+  titulo: string;
+  visible: boolean;
+}
+
+export interface BloqueAvance {
+  tipo: TipoBloqueAvance;
+  titulo: string;
+  visible: boolean;
+  columnas: ColumnaAvance[];
+}
+
+export interface PlantillaAvance {
+  modo: 'VISUAL' | 'AVANZADO';
+  titulo: string;
+  colorTitulo: ColorTexto;
+  subtitulo: string;
+  mensaje: string;
+  envio: 'UNO' | 'POR_COORDINADOR';
+  coordinadores: string[];
+  lineaCoordinadores: string;
+  encabezadoCoordinador: string;
+  bloques: BloqueAvance[];
+  orden: OrdenAvance;
+  soloPorDebajoDe: number | null;
+  colores: ColoresAvance;
+  rojoHasta: number;
+  amarilloHasta: number;
+  piePagina: string;
+  jsonAvanzado: string | null;
+}
+
+export interface AyudaAvance {
+  porDefecto: PlantillaAvance;
+  campos: Record<TipoBloqueAvance, { variable: string; tituloPorDefecto: string; ancho: number }[]>;
+  variables: Record<string, string>;
+  variablesFila: Record<string, string>;
+}
+
+export interface VistaPreviaAvance {
+  tarjetas: unknown[];
+  bytes: number[];
+  advertencias: string[];
+}

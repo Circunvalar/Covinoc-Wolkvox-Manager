@@ -20,7 +20,18 @@ import java.util.TreeMap;
  * propios, así que por agente solo hay gestionados y su parte del total.
  */
 public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCampana> campanas,
-                            List<FilaAgente> asignadas, List<FilaFree> free, List<FilaCoordinador> coordinadores) {
+                            List<FilaAgente> asignadas, List<FilaFree> free, List<FilaCoordinador> coordinadores,
+                            Map<String, String> correos) {
+
+    /** correos: nombre del coordinador -> correo de la planta (para etiquetarlo en Teams). */
+    public InformeAvance {
+        correos = correos == null ? Map.of() : Map.copyOf(correos);
+    }
+
+    public InformeAvance(String operacion, LocalDateTime fecha, List<FilaCampana> campanas, List<FilaAgente> asignadas,
+                         List<FilaFree> free, List<FilaCoordinador> coordinadores) {
+        this(operacion, fecha, campanas, asignadas, free, coordinadores, Map.of());
+    }
 
     public static final String SIN_PLANTA = "Sin planta";
     public static final String SIN_AGENTE = "(sin agente)";
@@ -84,6 +95,7 @@ public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCamp
         }
 
         Map<String, String[]> personas = new HashMap<>();
+        Map<String, String> correos = new HashMap<>();
         java.util.function.Function<String, String[]> persona = ext -> personas.computeIfAbsent(ext, k -> {
             if (k.isEmpty()) {
                 return new String[]{SIN_AGENTE, SIN_PLANTA};
@@ -94,6 +106,9 @@ public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCamp
             }
             String coordinador = a.coordinador() == null || Textos.vacio(a.coordinador().nombreVisible())
                     ? SIN_PLANTA : a.coordinador().nombreVisible();
+            if (a.coordinador() != null && a.coordinador().tieneCorreo()) {
+                correos.putIfAbsent(coordinador, a.coordinador().correo());
+            }
             return new String[]{Textos.vacio(a.nombreAgente()) ? "" : a.nombreAgente(), coordinador};
         });
 
@@ -132,7 +147,7 @@ public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCamp
         porCoordinador.forEach((nombre, t) -> coordinadores.add(
                 new FilaCoordinador(nombre, t[0], t[1], t[1] - t[2], t[2], porcentaje(t[2], t[1]), t[3])));
         coordinadores.sort(Comparator.comparing(f -> ordenCoordinador(f.coordinador())));
-        return new InformeAvance(operacion, fecha, campanas, filasAsignadas, filasFree, coordinadores);
+        return new InformeAvance(operacion, fecha, campanas, filasAsignadas, filasFree, coordinadores, correos);
     }
 
     /** Coordinadores en orden alfabético y "Sin planta" al final. */

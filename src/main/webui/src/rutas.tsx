@@ -10,6 +10,7 @@ import { MarcoOperacion } from './paginas/operacion/MarcoOperacion';
 import { Campanas } from './paginas/operacion/Campanas';
 import { Exportes } from './paginas/operacion/Exportes';
 import { Avance } from './paginas/operacion/Avance';
+import { AvanceMensaje } from './paginas/operacion/AvanceMensaje';
 import { DatosOperacion } from './paginas/operacion/DatosOperacion';
 import { Cargue } from './paginas/operacion/Cargue';
 import { MarcoAlertas } from './paginas/operacion/alertas/MarcoAlertas';
@@ -44,6 +45,7 @@ export const enrutador = createHashRouter([
           { path: 'campanas', element: <Campanas /> },
           { path: 'exportes', element: <Exportes /> },
           { path: 'avance', element: <Avance /> },
+          { path: 'avance/mensaje', element: <AvanceMensaje /> },
           {
             path: 'alertas',
             element: <MarcoAlertas />,

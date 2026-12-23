@@ -138,6 +138,10 @@ public class Operacion extends PanacheEntityBase {
     @Column(name = "avance_ultimo_resultado")
     public String avanceUltimoResultado;
 
+    /** Plantilla del mensaje del avance en Teams (JSON del editor); null = diseño de fábrica. */
+    @Column(name = "avance_plantilla")
+    public String avancePlantilla;
+
     @Column(name = "creada_en")
     public LocalDateTime creadaEn;
 

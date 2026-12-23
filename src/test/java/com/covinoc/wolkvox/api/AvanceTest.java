@@ -238,6 +238,56 @@ class AvanceTest {
         pagina().body(Map.of("automatico", false)).put(ruta("/avance")).then().statusCode(200);
     }
 
+    @Test
+    @Order(8)
+    void editorDelMensaje() {
+        // De fábrica, ayuda y coordinadores de la planta
+        given().get(ruta("/avance/plantilla")).then().statusCode(200)
+                .body("modo", equalTo("VISUAL")).body("envio", equalTo("UNO")).body("bloques.size()", equalTo(4));
+        given().get(ruta("/avance/plantilla/ayuda")).then().statusCode(200)
+                .body("campos.ASESORES.variable", org.hamcrest.Matchers.hasItem("porcentaje"));
+        given().get(ruta("/avance/coordinadores")).then().statusCode(200)
+                .body("", equalTo(List.of("Laura Coordinadora", "Sin planta")));
+
+        // Vista previa con datos de ejemplo y error claro si la plantilla está mal
+        Map<String, Object> plantilla = new java.util.HashMap<>(Map.of("envio", "POR_COORDINADOR",
+                "coordinadores", List.of("Laura Coordinadora"), "titulo", "Avance de {operacion}",
+                "colores", "FIJO", "rojoHasta", 20, "amarilloHasta", 50));
+        // La vista previa usa los coordinadores reales (asesores inventados): sale el mensaje de Laura
+        pagina().body(plantilla).post(ruta("/avance/plantilla/vista-previa")).then().statusCode(200)
+                .body("tarjetas.size()", equalTo(1))
+                .body("tarjetas[0].body[2].text", equalTo("Coordinador: <at>Laura Coordinadora</at>"));
+        pagina().body(Map.of("colores", "FIJO", "rojoHasta", 60, "amarilloHasta", 50))
+                .post(ruta("/avance/plantilla/vista-previa")).then().statusCode(400)
+                .body(containsString("rojo por debajo del amarillo"));
+        pagina().body(Map.of("modo", "AVANZADO", "jsonAvanzado", "{ roto"))
+                .put(ruta("/avance/plantilla")).then().statusCode(400).body(containsString("El JSON tiene un error"));
+
+        // Guardar: un mensaje por coordinador, solo Laura, y enviar el avance real
+        pagina().body(plantilla).put(ruta("/avance/plantilla")).then().statusCode(200)
+                .body("envio", equalTo("POR_COORDINADOR")).body("coordinadores", equalTo(List.of("Laura Coordinadora")));
+        int antes = recibidosTeams.size();
+        pagina().body(Map.of("campanas", List.of(asignada))).post(ruta("/avance/teams")).then().statusCode(200)
+                .body("mensajes", equalTo(1));
+        String recibido = recibidosTeams.get(recibidosTeams.size() - 1);
+        assertEquals(antes + 1, recibidosTeams.size());
+        assertTrue(recibido.contains("Coordinador: <at>Laura Coordinadora</at>"), recibido);
+        assertTrue(recibido.contains("\"id\":\"laura@empresa.com\""), "queda etiquetada");
+        assertTrue(recibido.contains("Avance de Cobranza Preview") || recibido.contains("Avance de "), recibido);
+        assertTrue(!recibido.contains("9999"), "el agente sin planta no va en el mensaje de Laura");
+
+        // Prueba con datos de ejemplo: no etiqueta a nadie
+        int antesPrueba = recibidosTeams.size();
+        pagina().body(PLANTILLA_FABRICA).post(ruta("/avance/plantilla/prueba")).then().statusCode(200).body("ok", equalTo(true));
+        String prueba = recibidosTeams.get(antesPrueba);
+        assertTrue(prueba.contains("PRUEBA") && prueba.contains("\"entities\":[]"), prueba);
+
+        // Volver al diseño de fábrica
+        pagina().body(PLANTILLA_FABRICA).put(ruta("/avance/plantilla")).then().statusCode(200).body("envio", equalTo("UNO"));
+    }
+
+    private static final Map<String, Object> PLANTILLA_FABRICA = Map.of("modo", "VISUAL");
+
     private static List<String> fila(XSSFSheet hoja, int r, DataFormatter f) {
         List<String> valores = new java.util.ArrayList<>();
         for (int c = 0; c < 7; c++) {

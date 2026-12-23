@@ -168,6 +168,11 @@ body { background: var(--fondo); -webkit-font-smoothing: antialiased; font-featu
 .ac-hechos dd { margin: 0; }
 .ac-tabla { width: 100%; border-collapse: collapse; }
 .ac-tabla td { border: 1px solid #e0e0e0; padding: 4px 6px; }
+.ac-fila-accent td, .ac-celda-accent { background: #e8e9f8; }
+.ac-fila-emphasis td, .ac-celda-emphasis { background: #f5f5f5; }
+.ac-celda-good { background: #e7f4ec; }
+.ac-celda-attention { background: #fbe9eb; }
+.ac-celda-warning { background: #fff4ce; }
 .ac-mencion { color: #4f52b2; font-weight: 600; }
 .ac-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ac-accion { border: 1px solid #d1d1d1; background: #fff; border-radius: 4px; padding: 5px 12px; font: inherit; font-size: 13px; color: #242424; }

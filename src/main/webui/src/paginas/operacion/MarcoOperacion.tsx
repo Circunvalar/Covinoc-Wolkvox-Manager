@@ -10,9 +10,11 @@ import { claseDivision } from '../Panel';
 import type { ContextoOperacion } from './contexto';
 
 /** Enlace del menú lateral, marcado cuando es la pantalla abierta. */
-function Apartado({ to, label, leftSection, rightSection }: { to: string; label: string; leftSection?: ReactNode; rightSection?: ReactNode }) {
+function Apartado({ to, label, leftSection, rightSection, exacto = false }: {
+  to: string; label: string; leftSection?: ReactNode; rightSection?: ReactNode; exacto?: boolean;
+}) {
   const { pathname } = useLocation();
-  const activo = pathname === to || pathname.startsWith(to + '/');
+  const activo = pathname === to || (!exacto && pathname.startsWith(to + '/'));
   return <EnlaceMenu component={Link} to={to} label={label} leftSection={leftSection} rightSection={rightSection} active={activo}
     aria-current={activo ? 'page' : undefined} />;
 }
@@ -75,7 +77,10 @@ export function MarcoOperacion() {
           <Apartado to={`${base}/exportes`} label="Exportes"
             leftSection={<IconDownload size={18} />}
             rightSection={total ? <Badge size="sm" variant="light" color={exportadasHoy === total ? 'teal' : 'yellow'}>{exportadasHoy}/{total}</Badge> : null} />
-          <Apartado to={`${base}/avance`} label="Avance preview" leftSection={<IconChartBar size={18} />} />
+          <EnlaceMenu label="Avance preview" leftSection={<IconChartBar size={18} />} defaultOpened childrenOffset={28}>
+            <Apartado to={`${base}/avance`} label="Campañas y envío" exacto />
+            <Apartado to={`${base}/avance/mensaje`} label="Mensaje de Teams" />
+          </EnlaceMenu>
           <EnlaceMenu label="Alertas a Teams" leftSection={<IconBell size={18} />} defaultOpened childrenOffset={28}
             rightSection={op.activa ? <Badge size="sm" color="teal" variant="light">activas</Badge> : null}>
             {ALERTAS.map(([ruta, titulo]) => (

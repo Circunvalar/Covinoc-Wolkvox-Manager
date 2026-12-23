@@ -102,8 +102,8 @@ function Elemento({ item }: { item: Item }) {
         <table className="ac-tabla">
           <tbody>
             {lista(item.rows).map((fila, n) => (
-              <tr key={n}>
-                {lista(fila.cells).map((celda, m) => <td key={m}><Elementos items={lista(celda.items)} /></td>)}
+              <tr key={n} className={claseEstilo('ac-fila', fila.style)}>
+                {lista(fila.cells).map((celda, m) => <td key={m} className={claseEstilo('ac-celda', celda.style)}><Elementos items={lista(celda.items)} /></td>)}
               </tr>
             ))}
           </tbody>
@@ -114,6 +114,13 @@ function Elemento({ item }: { item: Item }) {
     default:
       return <div className="ac-desconocido">Elemento "{texto(item.type)}" (la vista previa no lo dibuja, pero Teams sí lo mostrará)</div>;
   }
+}
+
+const ESTILOS = ['emphasis', 'good', 'attention', 'warning', 'accent'];
+/** Estilo de fila o celda de tabla (fondo suave, como en Teams). */
+function claseEstilo(prefijo: string, estilo: unknown): string | undefined {
+  const e = texto(estilo).toLowerCase();
+  return ESTILOS.includes(e) ? `${prefijo}-${e}` : undefined;
 }
 
 function Acciones({ acciones }: { acciones: Item[] }) {
