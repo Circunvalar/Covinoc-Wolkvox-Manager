@@ -81,6 +81,26 @@ En cada operación, la pestaña **Campañas y exportes**:
   `logs/auditoria.log`. El archivo solo queda en el equipo de quien lo descarga: la aplicación no
   guarda copia.
 
+## Avance preview
+
+En cada operación, **Avance preview** muestra cuánto ha gestionado cada agente en las campañas preview,
+a partir del mismo exporte (`campaign_15`), cruzado con la planta activa (nombre y coordinador por
+`agent_id`):
+
+- **Gestionado**: el registro tiene código de gestión (`cod_act` o `result` distinto de `CLEAN`).
+- **Base asignada** (cada agente tiene sus registros): por agente salen CARGADOS, PENDIENTE,
+  GESTIONADOS y %. **Base free** (cualquier agente toma cualquier registro): por agente salen solo
+  GESTIONADOS y su parte del total. Cada campaña puede marcarse como asignada o free, o dejar que se
+  detecte sola: es asignada si hay registros sin gestionar (`CLEAN`) que ya traen agente.
+- **Excel** (de una campaña o del avance general de las campañas marcadas): hojas Asignadas, Free,
+  Por coordinador y Campañas, en formato de tabla (filtros en el encabezado) con escala de color en
+  el %. Sin macros. Solo queda en el equipo de quien lo descarga.
+- **Teams**: la misma tabla en una tarjeta (Adaptive Card con `Table`), con el % en rojo, amarillo o
+  verde. Si no cabe en una tarjeta se envía en varias ("parte 1 de N"). Puede enviarse a mano o
+  automáticamente cada cierto tiempo (mínimo 15 minutos) dentro de un horario, al enlace de las
+  alertas o a uno propio. Funciona aunque las alertas estén apagadas.
+- No se guardan datos de clientes: el exporte se borra en cuanto se cuenta.
+
 ## Seguridad
 
 - **Tokens y enlaces de Teams cifrados** (AES-256-GCM) en la base de datos. La página nunca los
@@ -140,7 +160,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.2.6-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.3.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):
@@ -182,7 +202,7 @@ junto con el cambio: si no, el `.jar` sigue saliendo con la página anterior.
 
 ```
 src/main.tsx, login.tsx     entradas de la página principal y del inicio de sesión
-src/rutas.tsx               rutas (#/operacion/:id/campanas, /exportes, /alertas/..., /datos)
+src/rutas.tsx               rutas (#/operacion/:id/campanas, /exportes, /avance, /alertas/..., /datos)
 src/api/                    cliente HTTP (sesión, anti-CSRF) y tipos de las respuestas
 src/paginas/                pantallas; paginas/operacion/ tiene los apartados de cada operación
 src/componentes/            piezas comunes (tablas, avisos, vista previa de Teams)

@@ -45,6 +45,14 @@ public class Campana extends PanacheEntityBase {
     @Column(name = "agregada_en")
     public LocalDateTime agregadaEn;
 
+    /** Si entra en el avance preview general de la operación. */
+    @Column(name = "en_avance")
+    public boolean enAvance;
+
+    /** Cómo se cargó la base preview: DETECTAR, ASIGNADA o FREE. */
+    @Column(name = "modo_avance")
+    public String modoAvance = "DETECTAR";
+
     public static List<Campana> deOperacion(long operacionId) {
         return list("operacionId = ?1 order by nombre, campaignId", operacionId);
     }

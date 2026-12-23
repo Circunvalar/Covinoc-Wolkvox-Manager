@@ -103,7 +103,7 @@ export const api = {
   eliminar: (ruta: string) => json<null>('DELETE', ruta),
   subir: <T>(ruta: string, formulario: FormData) => json<T>('POST', ruta, formulario),
   /** POST que devuelve un archivo y lo descarga (exportes). */
-  descargar: async (ruta: string) => guardarArchivo(await pedir('POST', ruta, undefined, true)),
+  descargar: async (ruta: string, cuerpo?: Cuerpo) => guardarArchivo(await pedir('POST', ruta, cuerpo, true)),
 };
 
 /** URL para descargar un archivo (las descargas GET no necesitan la cabecera). */

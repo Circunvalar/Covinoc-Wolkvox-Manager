@@ -1,5 +1,5 @@
 import { Anchor, Badge, Card, Group, NavLink as EnlaceMenu, Stack, Title } from '@mantine/core';
-import { IconArrowLeft, IconBell, IconDownload, IconListDetails, IconSettings, IconUpload } from '@tabler/icons-react';
+import { IconArrowLeft, IconBell, IconChartBar, IconDownload, IconListDetails, IconSettings, IconUpload } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, Outlet, useLocation, useParams } from 'react-router';
@@ -75,6 +75,7 @@ export function MarcoOperacion() {
           <Apartado to={`${base}/exportes`} label="Exportes"
             leftSection={<IconDownload size={18} />}
             rightSection={total ? <Badge size="sm" variant="light" color={exportadasHoy === total ? 'teal' : 'yellow'}>{exportadasHoy}/{total}</Badge> : null} />
+          <Apartado to={`${base}/avance`} label="Avance preview" leftSection={<IconChartBar size={18} />} />
           <EnlaceMenu label="Alertas a Teams" leftSection={<IconBell size={18} />} defaultOpened childrenOffset={28}
             rightSection={op.activa ? <Badge size="sm" color="teal" variant="light">activas</Badge> : null}>
             {ALERTAS.map(([ruta, titulo]) => (

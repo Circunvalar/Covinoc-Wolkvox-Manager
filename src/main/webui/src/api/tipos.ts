@@ -418,3 +418,34 @@ export interface Desconexion {
   decididaEn: string | null;
   motivo: string | null;
 }
+
+/** Avance de campañas preview. */
+export type ModoAvance = 'DETECTAR' | 'ASIGNADA' | 'FREE';
+
+export interface CampanaAvance {
+  id: number;
+  campaignId: string;
+  nombre: string;
+  enAvance: boolean;
+  modo: ModoAvance;
+}
+
+export interface ConfigAvance {
+  automatico: boolean;
+  cadaMinutos: number;
+  horaInicio: string;
+  horaFin: string;
+  enlacePropio: boolean;
+  hayEnlaceAlertas: boolean;
+  ultimoEnvio: string | null;
+  ultimoResultado: string | null;
+  proximoEnvio: string | null;
+  campanas: CampanaAvance[];
+}
+
+export interface EnvioAvance {
+  mensajes: number;
+  campanas: number;
+  agentes: number;
+  avisos: string[];
+}

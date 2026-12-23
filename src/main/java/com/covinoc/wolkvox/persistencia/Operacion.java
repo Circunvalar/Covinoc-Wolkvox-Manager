@@ -115,6 +115,29 @@ public class Operacion extends PanacheEntityBase {
     @Column(name = "estados_vistos")
     public String estadosVistos;
 
+    /** Avance preview: envío automático a Teams, cada cuánto y en qué horario. */
+    @Column(name = "avance_automatico")
+    public boolean avanceAutomatico;
+
+    @Column(name = "avance_cada_minutos")
+    public int avanceCadaMinutos = 60;
+
+    @Column(name = "avance_hora_inicio")
+    public String avanceHoraInicio = "07:00";
+
+    @Column(name = "avance_hora_fin")
+    public String avanceHoraFin = "19:00";
+
+    /** Enlace de Teams propio del avance (cifrado); si no hay, se usa el de las alertas. */
+    @Column(name = "avance_webhook_cifrado")
+    public String avanceWebhookCifrado;
+
+    @Column(name = "avance_ultimo_envio")
+    public LocalDateTime avanceUltimoEnvio;
+
+    @Column(name = "avance_ultimo_resultado")
+    public String avanceUltimoResultado;
+
     @Column(name = "creada_en")
     public LocalDateTime creadaEn;
 
