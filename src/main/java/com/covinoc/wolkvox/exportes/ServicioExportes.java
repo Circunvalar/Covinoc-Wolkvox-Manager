@@ -140,27 +140,31 @@ public class ServicioExportes {
         return new ArchivoTodas(zip, nombreZip, resultados);
     }
 
-    private record CodigosEnCache(long hasta, CodigosActividad codigos) {
+    /** Códigos de actividad de una operación para un día; {@code reintentar}: si salió del respaldo, desde cuándo volver a pedirlos. */
+    private record CodigosDelDia(LocalDate dia, CodigosActividad codigos, long reintentar) {
     }
 
-    /** Los códigos de actividad cambian poco: se piden a Wolkvox como mucho cada 30 minutos por operación. */
-    private final java.util.Map<Long, CodigosEnCache> codigosEnCache = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Los códigos cambian por operación: se piden a Wolkvox una vez al día y sirven para todos los exportes del día. */
+    private final java.util.Map<Long, CodigosDelDia> codigosDelDia = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private CodigosActividad codigosActividad(ConexionOperacion.Datos op) throws InterruptedException {
-        CodigosEnCache c = codigosEnCache.get(op.id());
-        if (c != null && c.hasta() > System.currentTimeMillis()) {
+    CodigosActividad codigosActividad(ConexionOperacion.Datos op) throws InterruptedException {
+        LocalDate hoy = LocalDate.now(reloj);
+        CodigosDelDia c = codigosDelDia.get(op.id());
+        if (c != null && c.dia().equals(hoy) && (c.reintentar() == 0 || c.reintentar() > System.currentTimeMillis())) {
             return c.codigos();
         }
         try {
             CodigosActividad codigos = wolkvox.codigosActividad(op.servidor(), op.token());
-            codigosEnCache.put(op.id(), new CodigosEnCache(System.currentTimeMillis() + 30 * 60_000L, codigos));
+            codigosDelDia.put(op.id(), new CodigosDelDia(hoy, codigos, 0));
+            LOG.infof("Códigos de actividad de la operación %d guardados para los exportes de hoy (%s)", op.id(), hoy);
             return codigos;
         } catch (FuenteDatosException e) {
-            // El exporte no se detiene: DESC1 y DESC2 salen del archivo de respaldo
+            // El exporte no se detiene: DESC1 y DESC2 salen del archivo de respaldo y se reintenta en 15 minutos
             LOG.warnf("No se pudieron leer los códigos de actividad de Wolkvox (operación %d): %s. Se usa codigos-actividad.csv.",
                     op.id(), e.getMessage());
-            codigosEnCache.put(op.id(), new CodigosEnCache(System.currentTimeMillis() + 5 * 60_000L, CodigosActividad.respaldo()));
-            return CodigosActividad.respaldo();
+            CodigosActividad anteriores = c != null && c.reintentar() == 0 ? c.codigos() : CodigosActividad.respaldo();
+            codigosDelDia.put(op.id(), new CodigosDelDia(hoy, anteriores, System.currentTimeMillis() + 15 * 60_000L));
+            return anteriores;
         }
     }
 

@@ -65,6 +65,8 @@ class ExportesTest {
     private static final CountDownLatch soltarLenta = new CountDownLatch(1);
     private static final CountDownLatch lentaRecibida = new CountDownLatch(1);
 
+    private static final java.util.concurrent.atomic.AtomicInteger consultasCodigos = new java.util.concurrent.atomic.AtomicInteger();
+
     @BeforeAll
     static void iniciar() throws Exception {
         simulado = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
@@ -78,6 +80,7 @@ class ExportesTest {
             if (q.equals("api=campaigns")) {
                 responder(ex, 200, CAMPANAS);
             } else if (q.equals("api=activity_codes")) {
+                consultasCodigos.incrementAndGet();
                 // Códigos inventados; el 6 existe en los dos grupos con descripción distinta
                 responder(ex, 200, """
                         {"code":"0","error":null,"msg":"3 records were found","data":[
@@ -295,6 +298,15 @@ class ExportesTest {
 
     @Test
     @Order(8)
+    void losCodigosDeActividadSeConsultanUnaVezAlDia() {
+        // Ya hubo un exporte individual, uno con error y un "Exportar todas": una sola consulta en el día
+        assertEquals(1, consultasCodigos.get());
+        pagina().post(ruta("/campanas/" + campana1021 + "/exporte")).then().statusCode(200);
+        assertEquals(1, consultasCodigos.get());
+    }
+
+    @Test
+    @Order(9)
     void noSePuedePedirElMismoExporteDosVeces() throws Exception {
         long lenta = agregarCampanaLenta();
         CompletableFuture<Integer> primero = CompletableFuture.supplyAsync(
@@ -323,7 +335,7 @@ class ExportesTest {
     }
 
     @Test
-    @Order(9)
+    @Order(10)
     void quitarUnaCampanaNoLaBorraDeWolkvox() {
         pagina().delete(ruta("/campanas/" + campana1034)).then().statusCode(204);
         given().get(ruta("/campanas/wolkvox")).then().statusCode(200).body("campaignId", org.hamcrest.Matchers.hasItem("1034"));
@@ -331,7 +343,7 @@ class ExportesTest {
     }
 
     @Test
-    @Order(10)
+    @Order(11)
     void eliminarLaOperacionBorraSusCampanas() {
         pagina().delete("/api/operaciones/" + operacionId).then().statusCode(204);
         given().get(ruta("/campanas")).then().statusCode(404);
