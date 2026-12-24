@@ -190,7 +190,8 @@ public class ServicioExportes {
             CodigosActividad codigos = codigosActividad(op);
             wolkvox.descargarExporte(op.servidor(), op.token(), c.campaignId, json);
             xlsx = Files.createTempFile("exporte-", ".xlsx");
-            ResumenExporte resumen = ConversionExporte.convertir(json, xlsx, codigos);
+            ResumenExporte resumen = ConversionExporte.convertir(json, xlsx, codigos,
+                    ConversionExporte.formato(TipoCampana.desde(c.tipoWolkvox)));
             registrar(op.id(), c, nombre, usuario, resumen, resultado(resumen), resumen.posiblementeIncompleto()
                     ? "Wolkvox informó " + (resumen.totalWolkvox() == null ? "un total desconocido" : resumen.totalWolkvox() + " registros")
                     + " y llegaron " + resumen.registros() + "." : null);

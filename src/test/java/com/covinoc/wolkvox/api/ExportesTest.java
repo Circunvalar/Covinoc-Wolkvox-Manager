@@ -218,12 +218,14 @@ class ExportesTest {
             Sheet hoja = libro.getSheetAt(0);
             assertEquals(4, hoja.getPhysicalNumberOfRows());
             assertEquals("NOMBRE", hoja.getRow(0).getCell(0).getStringCellValue());
-            assertEquals("HISTORY_TEL", hoja.getRow(0).getCell(50).getStringCellValue());
+            // Preview: encabezado de 46 columnas, termina en COMENTARIOSACUMULADOS
+            assertEquals(46, hoja.getRow(0).getLastCellNum());
+            assertEquals("COMENTARIOSACUMULADOS", hoja.getRow(0).getCell(45).getStringCellValue());
             assertEquals("00123", hoja.getRow(1).getCell(3).getStringCellValue());
             // DESC1 y DESC2 con los códigos de actividad de Wolkvox (cada uno de su grupo)
             int desc1 = -1;
             int desc2 = -1;
-            for (int c = 0; c < 51; c++) {
+            for (int c = 0; c < 46; c++) {
                 String t = hoja.getRow(0).getCell(c).getStringCellValue();
                 desc1 = t.equals("DESC1") ? c : desc1;
                 desc2 = t.equals("DESC2") ? c : desc2;
@@ -249,6 +251,13 @@ class ExportesTest {
         r.then().statusCode(200).header("X-Exporte-Incompleto", "true").header("X-Exporte-Total", "65000");
         assertEquals("1034-predictive-Recaudo_Sur-" + hoy() + ".xlsx",
                 URLDecoder.decode(r.header("X-Exporte-Archivo"), StandardCharsets.UTF_8));
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(r.asByteArray()))) {
+            Sheet hoja = libro.getSheetAt(0);
+            assertEquals(51, hoja.getRow(0).getLastCellNum(), "predictive sigue con las 51 columnas");
+            assertEquals("HISTORY_TEL", hoja.getRow(0).getCell(50).getStringCellValue());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
         given().get(ruta("/campanas")).then()
                 .body("find { it.campaignId == '1034' }.exporteHoy.resultado", equalTo("INCOMPLETO"));
     }

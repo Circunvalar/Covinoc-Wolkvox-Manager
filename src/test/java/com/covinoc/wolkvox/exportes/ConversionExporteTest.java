@@ -151,6 +151,44 @@ class ConversionExporteTest {
         assertEquals("v-email", en.apply("EMAIL"));
     }
 
+    /** Preview: 46 columnas, con FECHAPROXIMARELLAMADA y RELLAMADAS (valores inventados). */
+    @Test
+    void previewUsaSuEncabezadoDe46Columnas() throws Exception {
+        String registro = "{\"customer_name\":\"Ana\",\"tel_extra\":\"v-otros\",\"email\":\"ana@correo.com\",\"agent_id\":\"1001\","
+                + "\"conn_id\":\"v-call\",\"recall\":\"2026-12-26 09:00:00\",\"cod_act\":\"1\",\"cod_act_2\":\"11\","
+                + "\"recall_count\":\"2\",\"comments\":\"v-com\",\"history_dial_tel\":\"v-hist\"}";
+        Path xlsx = carpeta.resolve("preview.xlsx");
+        ConversionExporte.convertir(json("{\"code\":\"200\",\"msg\":\"1 records were found\",\"data\":[" + registro + "]}"),
+                xlsx, CodigosActividad.respaldo(), ConversionExporte.PREVIEW);
+        List<List<String>> filas = leer(xlsx);
+        assertEquals(ConversionExporte.ENCABEZADO_PREVIEW, filas.get(0));
+        assertEquals(46, filas.get(0).size());
+        List<String> enc = filas.get(0);
+        List<String> fila = filas.get(1);
+        assertEquals("OTROSTEL", enc.get(33));
+        assertEquals("AGENTE", enc.get(34), "sin EMAIL ni RECALL-INFO");
+        assertEquals("v-otros", fila.get(33));
+        assertEquals("1001", fila.get(34));
+        assertEquals("v-call", fila.get(enc.indexOf("IDCALL")));
+        assertEquals("2026-12-26 09:00:00", fila.get(enc.indexOf("FECHAPROXIMARELLAMADA")));
+        assertEquals("Fallecido", fila.get(enc.indexOf("DESC1")));
+        assertEquals("Paz_y_salvo", fila.get(enc.indexOf("DESC2")));
+        assertEquals("2", fila.get(enc.indexOf("RELLAMADAS")));
+        assertEquals("v-com", fila.get(45));
+        assertTrue(fila.stream().noneMatch(v -> v.contains("@") || v.equals("v-hist")), "lo que no va en preview no se escribe");
+    }
+
+    @Test
+    void preview_conNombresDeLaDocumentacion() throws Exception {
+        String registro = "{\"nombre_cliente\":\"Luis\",\"rellamada\":\"2026-12-27\",\"rellamada_count\":\"4\"}";
+        Path xlsx = carpeta.resolve("preview2.xlsx");
+        ConversionExporte.convertir(json("{\"code\":\"200\",\"msg\":\"1 records were found\",\"data\":[" + registro + "]}"),
+                xlsx, CodigosActividad.respaldo(), ConversionExporte.PREVIEW);
+        List<List<String>> filas = leer(xlsx);
+        assertEquals("2026-12-27", filas.get(1).get(filas.get(0).indexOf("FECHAPROXIMARELLAMADA")));
+        assertEquals("4", filas.get(1).get(filas.get(0).indexOf("RELLAMADAS")));
+    }
+
     @Test
     void laDescripcionSaleDeLaTablaDeCodigosDeActividad() throws Exception {
         Path xlsx = carpeta.resolve("codigos.xlsx");

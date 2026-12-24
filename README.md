@@ -75,6 +75,11 @@ En cada operación, la pestaña **Campañas y exportes**:
   (ej. `1021-preview-Cobranza Norte-20122026.xlsx`; las predictivas llevan `predictive`).
 - **Exportar todas**: lo mismo para todas las campañas, una tras otra, en un `.zip`; si una falla se
   entregan las demás y se muestra cuál falló y por qué.
+- **Encabezado**: las campañas **preview** salen con 46 columnas (de NOMBRE a OTROSTEL, AGENTE,
+  RESULTADOREG, FECHAFINREG, LLAMADAS, IDCALL, FECHAPROXIMARELLAMADA, COD01, DESC1, COD02, DESC2,
+  RELLAMADAS y COMENTARIOSACUMULADOS); FECHAPROXIMARELLAMADA lleva el dato `recall` y RELLAMADAS el
+  dato `recall_count`. Las **predictivas** salen con las 51 columnas (con EMAIL, RECALL-INFO,
+  DATE_RECALL, COUNT_RECALL, TEL_RECALL, LAST_DIAL_TEL y HISTORY_TEL).
 - **DESC1 y DESC2**: si el registro no trae la descripción del código, se toma de los códigos de
   actividad de la operación en Wolkvox (`information.php?api=activity_codes`): DESC1 con los del grupo 1
   y DESC2 con los del grupo 2. Se consultan una vez al día por operación (con el primer exporte del día)
@@ -166,7 +171,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.5.1-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.6.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):

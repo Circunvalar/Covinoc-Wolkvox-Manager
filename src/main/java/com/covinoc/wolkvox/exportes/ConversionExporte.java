@@ -85,8 +85,56 @@ public final class ConversionExporte {
     /** Respaldo: código de actividad -> descripción (archivo codigos-actividad.csv), si Wolkvox no lo trae. */
     static final Map<String, String> CODIGOS_ACTIVIDAD = cargarCodigos();
 
-    /** Encabezado del archivo de exporte, en su orden (siempre estas 51 columnas). */
+    /** Encabezado del exporte de campañas predictivas, en su orden (siempre estas 51 columnas). */
     static final List<String> ENCABEZADO = COLUMNAS.stream().map(Map.Entry::getKey).toList();
+
+    /**
+     * Encabezado del exporte de campañas preview (46 columnas): sin EMAIL, RECALL-INFO ni los datos de
+     * marcación, y con FECHAPROXIMARELLAMADA (el dato de DATE_RECALL) y RELLAMADAS (el de COUNT_RECALL).
+     */
+    static final List<String> ENCABEZADO_PREVIEW = List.of(
+            "NOMBRE", "APELLIDO", "TIPOID", "ID", "EDAD", "SEXO", "PAIS", "DEPARTAMENTO", "CIUDAD", "ZONA", "DIRECCION",
+            "OPT1", "OPT2", "OPT3", "OPT4", "OPT5", "OPT6", "OPT7", "OPT8", "OPT9", "OPT10", "OPT11", "OPT12",
+            "TEL1", "TEL2", "TEL3", "TEL4", "TEL5", "TEL6", "TEL7", "TEL8", "TEL9", "TEL10", "OTROSTEL",
+            "AGENTE", "RESULTADOREG", "FECHAFINREG", "LLAMADAS", "IDCALL", "FECHAPROXIMARELLAMADA",
+            "COD01", "DESC1", "COD02", "DESC2", "RELLAMADAS", "COMENTARIOSACUMULADOS");
+
+    /** Columnas de preview que llevan el dato de otra columna del formato de 51. */
+    private static final Map<String, String> EQUIVALENTES_PREVIEW = Map.of(
+            "FECHAPROXIMARELLAMADA", "DATE_RECALL", "RELLAMADAS", "COUNT_RECALL");
+
+    /** Encabezado y campos de Wolkvox de cada columna, según el tipo de campaña. */
+    record Formato(List<Map.Entry<String, String>> columnas, Map<String, String> nombresReales) {
+        List<String> encabezado() {
+            return columnas.stream().map(Map.Entry::getKey).toList();
+        }
+    }
+
+    static final Formato PREDICTIVO = new Formato(COLUMNAS, NOMBRES_REALES);
+    static final Formato PREVIEW = formatoPreview();
+
+    private static Formato formatoPreview() {
+        Map<String, String> campoPorColumna = new HashMap<>();
+        COLUMNAS.forEach(e -> campoPorColumna.put(e.getKey(), e.getValue()));
+        List<Map.Entry<String, String>> columnas = new ArrayList<>();
+        Map<String, String> columnaDe = new HashMap<>(); // columna del formato de 51 -> columna de preview
+        for (String titulo : ENCABEZADO_PREVIEW) {
+            String origen = EQUIVALENTES_PREVIEW.getOrDefault(titulo, titulo);
+            columnas.add(Map.entry(titulo, campoPorColumna.get(origen)));
+            columnaDe.put(origen, titulo);
+        }
+        Map<String, String> reales = new HashMap<>();
+        NOMBRES_REALES.forEach((campo, columna) -> {
+            if (columnaDe.containsKey(columna)) {
+                reales.put(campo, columnaDe.get(columna));
+            }
+        });
+        return new Formato(List.copyOf(columnas), Map.copyOf(reales));
+    }
+
+    public static Formato formato(com.covinoc.wolkvox.campanas.TipoCampana tipo) {
+        return tipo == com.covinoc.wolkvox.campanas.TipoCampana.PREVIEW ? PREVIEW : PREDICTIVO;
+    }
 
     private ConversionExporte() {
     }
@@ -113,10 +161,10 @@ public final class ConversionExporte {
     }
 
     /** Si el registro no trae la descripción, se completa con los códigos de actividad. */
-    private static void completarDescripcion(Map<Integer, String> valores, String columnaCodigo, String columnaDescripcion,
-                                             CodigosActividad codigos, int grupo) {
-        int desc = ENCABEZADO.indexOf(columnaDescripcion);
-        String codigo = valores.get(ENCABEZADO.indexOf(columnaCodigo));
+    private static void completarDescripcion(Map<Integer, String> valores, List<String> encabezado, String columnaCodigo,
+                                             String columnaDescripcion, CodigosActividad codigos, int grupo) {
+        int desc = encabezado.indexOf(columnaDescripcion);
+        String codigo = valores.get(encabezado.indexOf(columnaCodigo));
         if (codigo != null && !codigo.isBlank() && (valores.get(desc) == null || valores.get(desc).isBlank())) {
             String d = codigos.descripcion(codigo, grupo);
             if (d != null) {
@@ -138,14 +186,19 @@ public final class ConversionExporte {
     }
 
     static Distribucion distribuir(Iterable<String> camposJson) {
-        List<String> titulos = ENCABEZADO;
+        return distribuir(camposJson, PREDICTIVO);
+    }
+
+    static Distribucion distribuir(Iterable<String> camposJson, Formato formato) {
+        List<String> titulos = formato.encabezado();
+        List<Map.Entry<String, String>> cols = formato.columnas();
         // Cada columna se reconoce por el nombre del campo de Wolkvox o por su propio nombre
         Map<String, Integer> porClave = new HashMap<>();
-        for (int i = 0; i < COLUMNAS.size(); i++) {
-            porClave.put(clave(COLUMNAS.get(i).getValue()), i);
-            porClave.putIfAbsent(clave(COLUMNAS.get(i).getKey()), i);
+        for (int i = 0; i < cols.size(); i++) {
+            porClave.put(clave(cols.get(i).getValue()), i);
+            porClave.putIfAbsent(clave(cols.get(i).getKey()), i);
         }
-        NOMBRES_REALES.forEach((campo, columna) -> porClave.put(clave(campo), ENCABEZADO.indexOf(columna)));
+        formato.nombresReales().forEach((campo, columna) -> porClave.put(clave(campo), titulos.indexOf(columna)));
         Map<String, Integer> indice = new HashMap<>();
         Set<Integer> usados = new HashSet<>();
         List<String> sinEncabezado = new ArrayList<>();
@@ -157,11 +210,11 @@ public final class ConversionExporte {
                 sinEncabezado.add(campo);
             }
         }
-        if (!sinEncabezado.isEmpty() || usados.size() < ENCABEZADO.size()) {
+        if (!sinEncabezado.isEmpty() || usados.size() < titulos.size()) {
             List<String> vacios = new ArrayList<>();
-            for (int i = 0; i < ENCABEZADO.size(); i++) {
+            for (int i = 0; i < titulos.size(); i++) {
                 if (!usados.contains(i)) {
-                    vacios.add(ENCABEZADO.get(i));
+                    vacios.add(titulos.get(i));
                 }
             }
             // Solo nombres de columnas, nunca datos de clientes
@@ -177,8 +230,14 @@ public final class ConversionExporte {
 
     /** {@code codigos}: descripciones para DESC1 y DESC2 (las de Wolkvox, con el archivo de respaldo). */
     public static ResumenExporte convertir(Path json, Path xlsx, CodigosActividad codigos) throws FuenteDatosException, IOException {
+        return convertir(json, xlsx, codigos, PREDICTIVO);
+    }
+
+    /** {@code formato}: encabezado según el tipo de campaña (preview 46 columnas, predictive 51). */
+    public static ResumenExporte convertir(Path json, Path xlsx, CodigosActividad codigos, Formato formato)
+            throws FuenteDatosException, IOException {
         Encabezado encabezado = leerEncabezado(json);
-        int escritos = escribirExcel(json, xlsx, distribuir(encabezado.columnas.keySet()), encabezado.campoRegistros, codigos);
+        int escritos = escribirExcel(json, xlsx, distribuir(encabezado.columnas.keySet(), formato), encabezado.campoRegistros, codigos);
         return new ResumenExporte(escritos, encabezado.total);
     }
 
@@ -301,8 +360,8 @@ public final class ConversionExporte {
                             valores.put(indice, texto(p));
                         }
                     }
-                    completarDescripcion(valores, "COD01", "DESC1", codigos, 1);
-                    completarDescripcion(valores, "COD02", "DESC2", codigos, 2);
+                    completarDescripcion(valores, columnas.titulos(), "COD01", "DESC1", codigos, 1);
+                    completarDescripcion(valores, columnas.titulos(), "COD02", "DESC2", codigos, 2);
                     for (int c = 0; c < columnas.titulos().size(); c++) {
                         fila.createCell(c).setCellValue(valores.getOrDefault(c, ""));
                     }
