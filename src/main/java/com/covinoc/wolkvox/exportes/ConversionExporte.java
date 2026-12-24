@@ -82,7 +82,7 @@ public final class ConversionExporte {
             Map.entry("cod_act_2", "COD02"), Map.entry("comments", "COMENTARIOSACUMULADOS"),
             Map.entry("recall", "DATE_RECALL"), Map.entry("recall_count", "COUNT_RECALL"));
 
-    /** Código de actividad -> descripción (archivo codigos-actividad.csv), para DESC1 y DESC2. */
+    /** Respaldo: código de actividad -> descripción (archivo codigos-actividad.csv), si Wolkvox no lo trae. */
     static final Map<String, String> CODIGOS_ACTIVIDAD = cargarCodigos();
 
     /** Encabezado del archivo de exporte, en su orden (siempre estas 51 columnas). */
@@ -112,12 +112,13 @@ public final class ConversionExporte {
         return Map.copyOf(codigos);
     }
 
-    /** Si Wolkvox no manda la descripción, se completa con la tabla de códigos de actividad. */
-    private static void completarDescripcion(Map<Integer, String> valores, String columnaCodigo, String columnaDescripcion) {
+    /** Si el registro no trae la descripción, se completa con los códigos de actividad. */
+    private static void completarDescripcion(Map<Integer, String> valores, String columnaCodigo, String columnaDescripcion,
+                                             CodigosActividad codigos, int grupo) {
         int desc = ENCABEZADO.indexOf(columnaDescripcion);
         String codigo = valores.get(ENCABEZADO.indexOf(columnaCodigo));
         if (codigo != null && !codigo.isBlank() && (valores.get(desc) == null || valores.get(desc).isBlank())) {
-            String d = CODIGOS_ACTIVIDAD.get(codigo.strip());
+            String d = codigos.descripcion(codigo, grupo);
             if (d != null) {
                 valores.put(desc, d);
             }
@@ -171,8 +172,13 @@ public final class ConversionExporte {
     }
 
     public static ResumenExporte convertir(Path json, Path xlsx) throws FuenteDatosException, IOException {
+        return convertir(json, xlsx, CodigosActividad.respaldo());
+    }
+
+    /** {@code codigos}: descripciones para DESC1 y DESC2 (las de Wolkvox, con el archivo de respaldo). */
+    public static ResumenExporte convertir(Path json, Path xlsx, CodigosActividad codigos) throws FuenteDatosException, IOException {
         Encabezado encabezado = leerEncabezado(json);
-        int escritos = escribirExcel(json, xlsx, distribuir(encabezado.columnas.keySet()), encabezado.campoRegistros);
+        int escritos = escribirExcel(json, xlsx, distribuir(encabezado.columnas.keySet()), encabezado.campoRegistros, codigos);
         return new ResumenExporte(escritos, encabezado.total);
     }
 
@@ -255,7 +261,8 @@ public final class ConversionExporte {
         return e;
     }
 
-    private static int escribirExcel(Path json, Path xlsx, Distribucion columnas, String campoRegistros) throws IOException {
+    private static int escribirExcel(Path json, Path xlsx, Distribucion columnas, String campoRegistros,
+                                     CodigosActividad codigos) throws IOException {
         SXSSFWorkbook libro = new SXSSFWorkbook(200);
         libro.setCompressTempFiles(true);
         int filas = 0;
@@ -294,8 +301,8 @@ public final class ConversionExporte {
                             valores.put(indice, texto(p));
                         }
                     }
-                    completarDescripcion(valores, "COD01", "DESC1");
-                    completarDescripcion(valores, "COD02", "DESC2");
+                    completarDescripcion(valores, "COD01", "DESC1", codigos, 1);
+                    completarDescripcion(valores, "COD02", "DESC2", codigos, 2);
                     for (int c = 0; c < columnas.titulos().size(); c++) {
                         fila.createCell(c).setCellValue(valores.getOrDefault(c, ""));
                     }

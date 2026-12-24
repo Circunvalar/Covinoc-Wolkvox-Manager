@@ -72,6 +72,32 @@ public class ClienteCampanasWolkvox {
                 .stream().filter(c -> id.equals(c.campaignId())).findFirst();
     }
 
+    /** Códigos de actividad de la operación con su descripción y grupo (information.php?api=activity_codes). */
+    public com.covinoc.wolkvox.exportes.CodigosActividad codigosActividad(String servidor, String token)
+            throws FuenteDatosException, InterruptedException {
+        String cuerpo = texto(uri(servidor, "information.php?api=activity_codes"), token, "los códigos de actividad");
+        JsonNode raiz;
+        try {
+            raiz = json.readTree(cuerpo);
+        } catch (IOException e) {
+            throw new FuenteDatosException("Wolkvox respondió algo que no es la lista de códigos de actividad.", e);
+        }
+        JsonNode datos = raiz == null ? null : raiz.get("data");
+        if (datos == null || !datos.isArray()) {
+            throw new FuenteDatosException("Wolkvox no devolvió códigos de actividad"
+                    + (raiz != null && raiz.hasNonNull("msg") ? ": " + Textos.recortar(raiz.get("msg").asText(), 200) : "."));
+        }
+        List<String[]> filas = new ArrayList<>();
+        for (JsonNode c : datos) {
+            String codigo = texto(c, "cod_act");
+            filas.add(new String[]{codigo.isEmpty() ? texto(c, "code_act") : codigo, texto(c, "description_cod_act"), texto(c, "type_code")});
+        }
+        com.covinoc.wolkvox.exportes.CodigosActividad codigos = com.covinoc.wolkvox.exportes.CodigosActividad.de(filas);
+        LOG.infof("Códigos de actividad de Wolkvox: %d (grupo 1: %d, grupo 2: %d)", codigos.tamano(),
+                codigos.grupo1().size(), codigos.grupo2().size());
+        return codigos;
+    }
+
     /** Descarga el exporte de la campaña al archivo indicado (sin cargarlo en memoria). */
     public void descargarExporte(String servidor, String token, String campaignId, Path destino)
             throws FuenteDatosException, InterruptedException {

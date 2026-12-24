@@ -77,6 +77,13 @@ class ExportesTest {
             String q = ex.getRequestURI().getRawQuery();
             if (q.equals("api=campaigns")) {
                 responder(ex, 200, CAMPANAS);
+            } else if (q.equals("api=activity_codes")) {
+                // Códigos inventados; el 6 existe en los dos grupos con descripción distinta
+                responder(ex, 200, """
+                        {"code":"0","error":null,"msg":"3 records were found","data":[
+                          {"cod_act":"500","description_cod_act":"Codigo_nuevo_wolkvox","type_code":"cod_act1"},
+                          {"cod_act":"6","description_cod_act":"No_contesta_grupo1","type_code":"cod_act1"},
+                          {"cod_act":"6","description_cod_act":"Volver_a_llamar_grupo2","type_code":"cod_act2"}]}""");
             } else if (q.startsWith("api=campaigns&campaign=")) {
                 String id = q.substring("api=campaigns&campaign=".length());
                 String una = CAMPANAS.contains("\"" + id + "\"")
@@ -94,8 +101,8 @@ class ExportesTest {
                 // Formato del servidor real: registros en "data" y total en "msg"
                 case "api=campaign_15&campaign_id=1021" -> responder(ex, 200, """
                         {"code":200,"error":null,"msg":"3 records were found","data":[
-                          {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567"},
-                          {"nombre_cliente":"Luis","id_cliente":"045","tel1":"3007654321"},
+                          {"nombre_cliente":"Ana","id_cliente":"00123","tel1":"3001234567","cod_act":"500","cod_act_2":"6"},
+                          {"nombre_cliente":"Luis","id_cliente":"045","tel1":"3007654321","cod_act":"6","cod_act_2":"1"},
                           {"nombre_cliente":"Eva","id_cliente":"9","tel1":null}]}""");
                 case "api=campaign_15&campaign_id=1034" -> responder(ex, 200, """
                         {"code":"200","total_records":"65000","campaign_id":"1034","records":[{"nombre_cliente":"Sol"}]}""");
@@ -210,6 +217,19 @@ class ExportesTest {
             assertEquals("NOMBRE", hoja.getRow(0).getCell(0).getStringCellValue());
             assertEquals("HISTORY_TEL", hoja.getRow(0).getCell(50).getStringCellValue());
             assertEquals("00123", hoja.getRow(1).getCell(3).getStringCellValue());
+            // DESC1 y DESC2 con los códigos de actividad de Wolkvox (cada uno de su grupo)
+            int desc1 = -1;
+            int desc2 = -1;
+            for (int c = 0; c < 51; c++) {
+                String t = hoja.getRow(0).getCell(c).getStringCellValue();
+                desc1 = t.equals("DESC1") ? c : desc1;
+                desc2 = t.equals("DESC2") ? c : desc2;
+            }
+            assertEquals("Codigo_nuevo_wolkvox", hoja.getRow(1).getCell(desc1).getStringCellValue());
+            assertEquals("Volver_a_llamar_grupo2", hoja.getRow(1).getCell(desc2).getStringCellValue());
+            assertEquals("No_contesta_grupo1", hoja.getRow(2).getCell(desc1).getStringCellValue());
+            assertEquals("Fallecido", hoja.getRow(2).getCell(desc2).getStringCellValue(), "si Wolkvox no lo tiene, el archivo de respaldo");
+            assertEquals("", hoja.getRow(3).getCell(desc1).getStringCellValue());
         }
         assertEquals(antes, temporalesDeExporte(), "no debe quedar copia del exporte en el servidor");
 

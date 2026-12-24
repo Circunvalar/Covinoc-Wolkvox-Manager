@@ -140,6 +140,30 @@ public class ServicioExportes {
         return new ArchivoTodas(zip, nombreZip, resultados);
     }
 
+    private record CodigosEnCache(long hasta, CodigosActividad codigos) {
+    }
+
+    /** Los códigos de actividad cambian poco: se piden a Wolkvox como mucho cada 30 minutos por operación. */
+    private final java.util.Map<Long, CodigosEnCache> codigosEnCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private CodigosActividad codigosActividad(ConexionOperacion.Datos op) throws InterruptedException {
+        CodigosEnCache c = codigosEnCache.get(op.id());
+        if (c != null && c.hasta() > System.currentTimeMillis()) {
+            return c.codigos();
+        }
+        try {
+            CodigosActividad codigos = wolkvox.codigosActividad(op.servidor(), op.token());
+            codigosEnCache.put(op.id(), new CodigosEnCache(System.currentTimeMillis() + 30 * 60_000L, codigos));
+            return codigos;
+        } catch (FuenteDatosException e) {
+            // El exporte no se detiene: DESC1 y DESC2 salen del archivo de respaldo
+            LOG.warnf("No se pudieron leer los códigos de actividad de Wolkvox (operación %d): %s. Se usa codigos-actividad.csv.",
+                    op.id(), e.getMessage());
+            codigosEnCache.put(op.id(), new CodigosEnCache(System.currentTimeMillis() + 5 * 60_000L, CodigosActividad.respaldo()));
+            return CodigosActividad.respaldo();
+        }
+    }
+
     /** Envía el archivo temporal y lo borra, aunque el envío falle. */
     public static void enviarYBorrar(Path archivo, OutputStream salida) throws IOException {
         try {
@@ -159,9 +183,10 @@ public class ServicioExportes {
         Path json = Files.createTempFile("wolkvox-exporte-", ".json");
         Path xlsx = null;
         try {
+            CodigosActividad codigos = codigosActividad(op);
             wolkvox.descargarExporte(op.servidor(), op.token(), c.campaignId, json);
             xlsx = Files.createTempFile("exporte-", ".xlsx");
-            ResumenExporte resumen = ConversionExporte.convertir(json, xlsx);
+            ResumenExporte resumen = ConversionExporte.convertir(json, xlsx, codigos);
             registrar(op.id(), c, nombre, usuario, resumen, resultado(resumen), resumen.posiblementeIncompleto()
                     ? "Wolkvox informó " + (resumen.totalWolkvox() == null ? "un total desconocido" : resumen.totalWolkvox() + " registros")
                     + " y llegaron " + resumen.registros() + "." : null);

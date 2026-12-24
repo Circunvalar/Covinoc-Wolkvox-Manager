@@ -75,6 +75,10 @@ En cada operación, la pestaña **Campañas y exportes**:
   (ej. `1021-preview-Cobranza Norte-20122026.xlsx`; las predictivas llevan `predictive`).
 - **Exportar todas**: lo mismo para todas las campañas, una tras otra, en un `.zip`; si una falla se
   entregan las demás y se muestra cuál falló y por qué.
+- **DESC1 y DESC2**: si el registro no trae la descripción del código, se toma de los códigos de
+  actividad de la operación en Wolkvox (`information.php?api=activity_codes`): DESC1 con los del grupo 1
+  y DESC2 con los del grupo 2. Se consultan como mucho cada 30 minutos por operación. Si Wolkvox no
+  responde o un código no aparece, se usa el archivo de respaldo `src/main/resources/codigos-actividad.csv`.
 - Si Wolkvox informa un total distinto a los registros recibidos, o llega al tope de 60.000, avisa que
   el exporte puede estar incompleto.
 - Muestra qué campañas ya se exportaron hoy (hora, usuario y registros). Cada exporte queda en
@@ -160,7 +164,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.4.0-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.5.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):
