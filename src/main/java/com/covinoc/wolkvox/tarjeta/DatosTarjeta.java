@@ -9,6 +9,7 @@ import com.covinoc.wolkvox.util.Tiempo;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,11 @@ public final class DatosTarjeta {
     }
 
     public static Datos construir(ResumenAlertas resumen, int maxFilas, String textoSinCoordinador) {
+        return construir(resumen, maxFilas, textoSinCoordinador, PlantillaTarjeta.MAX_DESCONEXIONES);
+    }
+
+    /** {@code maxDesconexiones}: cuántas desconexiones se muestran por coordinador; las demás se cuentan en "mas_desconexiones". */
+    public static Datos construir(ResumenAlertas resumen, int maxFilas, String textoSinCoordinador, int maxDesconexiones) {
         Map<String, String> menciones = new LinkedHashMap<>();
         Map<String, String> textoPorCorreo = new LinkedHashMap<>();
         // Las desconexiones van en un bloque aparte; "todas" son solo las alertas de tiempo
@@ -67,9 +73,12 @@ public final class DatosTarjeta {
             String mencionCoord = mencion(coord, textoSinCoordinador, menciones, textoPorCorreo);
             List<Map<String, Object>> alertas = new ArrayList<>();
             List<Map<String, Object>> desconectados = new ArrayList<>();
+            int desconectadosGrupo = 0;
             for (Infraccion i : delGrupo) {
                 if (i.tipo() == TipoRegla.DESCONEXION) {
-                    desconectados.add(desconexion(i, mencionCoord));
+                    if (desconectadosGrupo++ < maxDesconexiones) {
+                        desconectados.add(desconexion(i, mencionCoord));
+                    }
                 } else if (mostradas < maxFilas) {
                     alertas.add(alerta(i, mencionCoord));
                     mostradas++;
@@ -89,6 +98,9 @@ public final class DatosTarjeta {
             grupo.put("hay_alertas", !alertas.isEmpty());
             grupo.put("desconexiones", desconectados);
             grupo.put("hay_desconexiones", !desconectados.isEmpty());
+            grupo.put("total_desconexiones", desconectadosGrupo);
+            grupo.put("mas_desconexiones", desconectadosGrupo - desconectados.size());
+            grupo.put("hay_mas_desconexiones", desconectadosGrupo > desconectados.size());
             grupos.add(grupo);
         }
 
@@ -117,13 +129,20 @@ public final class DatosTarjeta {
         raiz.put("grupos", grupos);
         raiz.put("alertas", plana);
         raiz.put("hay_alertas", !plana.isEmpty());
+        // Lista sin agrupar: también máximo maxDesconexiones por coordinador
         List<Map<String, Object>> planaDesconexiones = new ArrayList<>();
+        Map<String, Integer> porCoord = new HashMap<>();
         for (Infraccion d : desconexiones) {
-            planaDesconexiones.add(desconexion(d, mencion(d.coordinador().orElse(null), textoSinCoordinador, menciones, textoPorCorreo)));
+            String k = d.coordinador().map(DatosTarjeta::clave).orElse("");
+            if (porCoord.merge(k, 1, Integer::sum) <= maxDesconexiones) {
+                planaDesconexiones.add(desconexion(d, mencion(d.coordinador().orElse(null), textoSinCoordinador, menciones, textoPorCorreo)));
+            }
         }
         raiz.put("desconexiones", planaDesconexiones);
         raiz.put("total_desconexiones", desconexiones.size());
         raiz.put("hay_desconexiones", !desconexiones.isEmpty());
+        raiz.put("mas_desconexiones", desconexiones.size() - planaDesconexiones.size());
+        raiz.put("hay_mas_desconexiones", desconexiones.size() > planaDesconexiones.size());
         return new Datos(raiz, menciones);
     }
 
@@ -216,6 +235,8 @@ public final class DatosTarjeta {
         v.put("desconexiones", "Lista de desconexiones (usar con $data)");
         v.put("total_desconexiones", "Cantidad de desconexiones reportadas");
         v.put("hay_desconexiones", "true si hay desconexiones");
+        v.put("mas_desconexiones", "Desconexiones que no se muestran (por encima del máximo por coordinador)");
+        v.put("hay_mas_desconexiones", "true si hay desconexiones que no se muestran");
         return v;
     }
 
@@ -231,6 +252,9 @@ public final class DatosTarjeta {
         v.put("hay_alertas", "true si el grupo tiene alertas de tiempo");
         v.put("desconexiones", "Desconexiones del grupo (usar con $data)");
         v.put("hay_desconexiones", "true si el grupo tiene desconexiones");
+        v.put("total_desconexiones", "Desconexiones del coordinador (todas)");
+        v.put("mas_desconexiones", "Desconexiones del coordinador que no se muestran");
+        v.put("hay_mas_desconexiones", "true si el coordinador tiene más desconexiones de las que se muestran");
         return v;
     }
 

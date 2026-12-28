@@ -82,6 +82,61 @@ class ServicioTarjetaTest {
         assertFalse(cuerpo.contains("Excel con todas"), "sin pie del Excel");
     }
 
+    /** Desconexión inventada del agente {@code id}, con ese coordinador. */
+    private static com.covinoc.wolkvox.dominio.Infraccion desconexion(String id, com.covinoc.wolkvox.dominio.Contacto coord) {
+        com.covinoc.wolkvox.dominio.Agente a = new com.covinoc.wolkvox.dominio.Agente(id, "Agente " + id, "Desconectado", 1800,
+                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
+        return new com.covinoc.wolkvox.dominio.Infraccion(a, com.covinoc.wolkvox.dominio.TipoRegla.DESCONEXION, "10:00", 1800, 1800,
+                new com.covinoc.wolkvox.dominio.Asignacion(id, "Agente " + id, coord), List.of("Ventas"));
+    }
+
+    private ResumenAlertas conDesconectados() {
+        com.covinoc.wolkvox.dominio.Contacto jorge = new com.covinoc.wolkvox.dominio.Contacto("Jorge Ramírez", "jorge.ramirez@empresa.com");
+        com.covinoc.wolkvox.dominio.Contacto laura = new com.covinoc.wolkvox.dominio.Contacto("Laura Martínez", "laura.martinez@empresa.com");
+        List<com.covinoc.wolkvox.dominio.Infraccion> lista = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            lista.add(desconexion("20" + i, jorge));
+        }
+        lista.add(desconexion("301", laura));
+        lista.add(desconexion("302", laura));
+        return new ResumenAlertas("Ventas", LocalDateTime.of(2026, 10, 20, 15, 15),
+                com.covinoc.wolkvox.dominio.OrigenReporte.MANUAL, lista, null);
+    }
+
+    @Test
+    void maximoCincoDesconexionesPorCoordinadorYAvisaLasDemas() {
+        String cuerpo = servicio.renderizar(PlantillaTarjeta.porDefecto(), conDesconectados()).tarjeta().get("body").toString();
+        for (int i = 1; i <= 5; i++) {
+            assertTrue(cuerpo.contains("**Agente 20" + i + "**"), "muestra las 5 primeras de Jorge");
+        }
+        for (int i = 6; i <= 8; i++) {
+            assertFalse(cuerpo.contains("**Agente 20" + i + "**"), "no muestra la sexta en adelante");
+        }
+        assertTrue(cuerpo.contains("… y 3 desconectado(s) más"), cuerpo);
+        assertTrue(cuerpo.contains("**Agente 301**") && cuerpo.contains("**Agente 302**"), "Laura tiene 2: salen todas");
+        assertEquals(1, cuerpo.split("desconectado\\(s\\) más", -1).length - 1, "el aviso solo en el grupo de Jorge");
+        assertTrue(cuerpo.contains("Coordinador: <at>Jorge Ramírez</at> (8)"), "el encabezado cuenta todas");
+    }
+
+    @Test
+    void maximoDeDesconexionesConfigurableYSinAgrupar() {
+        PlantillaTarjeta d = PlantillaTarjeta.porDefecto();
+        PlantillaTarjeta p = new PlantillaTarjeta(d.modo(), d.titulo(), d.colorTitulo(), d.subtitulo(), d.mensaje(), false,
+                d.encabezadoGrupo(), d.textoSinCoordinador(), d.columnas(), d.resaltarExceso(), d.maxFilas(), d.piePagina(),
+                null, d.tituloDesconexiones(), d.lineaDesconexion(), d.tituloSoloDesconexiones(), 2, "Hay {mas_desconexiones} más");
+        String cuerpo = servicio.renderizar(p, conDesconectados()).tarjeta().get("body").toString();
+        assertTrue(cuerpo.contains("**Agente 201**") && cuerpo.contains("**Agente 202**") && !cuerpo.contains("**Agente 203**"));
+        assertTrue(cuerpo.contains("**Agente 301**") && cuerpo.contains("**Agente 302**"), "2 por coordinador, también sin agrupar");
+        assertTrue(cuerpo.contains("Hay 6 más"), cuerpo);
+    }
+
+    @Test
+    void plantillaGuardadaSinMaximoUsaCinco() throws Exception {
+        PlantillaTarjeta vieja = new ObjectMapper().readValue("{\"modo\":\"VISUAL\"}", PlantillaTarjeta.class).normalizada();
+        assertEquals(5, vieja.maxDesconexiones());
+        assertEquals(PlantillaTarjeta.TEXTO_MAS_DESCONEXIONES, vieja.textoMasDesconexiones());
+    }
+
     @Test
     void tiempoTranscurrido() {
         assertEquals("47 min", DatosTarjeta.transcurrido(2820));

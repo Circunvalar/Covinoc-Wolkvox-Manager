@@ -72,6 +72,8 @@ public final class GeneradorPlantillaVisual {
         ArrayNode items = bloque.putArray("items");
         items.add(texto(variables(p.tituloDesconexiones())).put("size", "Small").put("weight", "Bolder").put("color", "Attention"));
         items.add(texto(variables(p.lineaDesconexion())).put("$data", "${desconexiones}").put("size", "Small").put("spacing", "Small"));
+        items.add(texto(variables(p.textoMasDesconexiones())).put("$when", "${hay_mas_desconexiones}")
+                .put("size", "Small").put("isSubtle", true).put("spacing", "Small"));
         return bloque;
     }
 

@@ -16,7 +16,7 @@ import { useOperacion } from '../contexto';
 const NOMBRES_COLOR: Record<ColorTexto, string> = { DEFAULT: 'Normal', ACCENT: 'Azul', GOOD: 'Verde', WARNING: 'Amarillo', ATTENTION: 'Rojo' };
 
 type CampoTexto = 'titulo' | 'subtitulo' | 'mensaje' | 'encabezadoGrupo' | 'textoSinCoordinador' | 'piePagina' | 'jsonAvanzado'
-  | 'tituloDesconexiones' | 'lineaDesconexion' | 'tituloSoloDesconexiones';
+  | 'tituloDesconexiones' | 'lineaDesconexion' | 'tituloSoloDesconexiones' | 'textoMasDesconexiones';
 
 /**
  * Tarjeta de Teams: editor visual o avanzado (JSON) con vista previa en vivo. La vista previa la
@@ -237,6 +237,13 @@ function Editor({ ayuda, inicial }: { ayuda: AyudaTarjeta; inicial: PlantillaTar
           {campo('tituloDesconexiones', 'Título del bloque')}
           {campo('lineaDesconexion', 'Texto de cada desconexión', 'Una línea por agente.', { max: 500 })}
           {chips(ayuda.variablesDesconexion, 'Variables de cada desconexión')}
+          <Group align="flex-end" wrap="nowrap" gap="sm">
+            <NumberInput label="Máximo por coordinador" min={1} max={50} allowDecimal={false} w={170}
+              value={plantilla.maxDesconexiones} onChange={(v) => poner('maxDesconexiones', Math.max(1, Math.min(50, Number(v) || 1)))} />
+            <Stack gap={0} flex={1}>
+              {campo('textoMasDesconexiones', 'Texto cuando hay más', 'Sale debajo de la lista si el coordinador tiene más desconectados. Usa {mas_desconexiones}.')}
+            </Stack>
+          </Group>
           {campo('tituloSoloDesconexiones', 'Título cuando el reporte solo trae desconexiones',
             'Si en un reporte no hay alertas de tiempo pero sí desconexiones, la tarjeta sale con este título, la operación, la fecha y la hora, sin conteo de alertas ni pie del Excel.')}
         </Stack>

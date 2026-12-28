@@ -171,7 +171,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.6.0-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.7.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):

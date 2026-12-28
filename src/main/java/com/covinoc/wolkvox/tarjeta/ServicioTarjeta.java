@@ -62,7 +62,7 @@ public class ServicioTarjeta {
     }
 
     private Renderizado renderizarCon(JsonNode molde, PlantillaTarjeta p, ResumenAlertas resumen, int filas) {
-        DatosTarjeta.Datos datos = DatosTarjeta.construir(resumen, filas, p.textoSinCoordinador());
+        DatosTarjeta.Datos datos = DatosTarjeta.construir(resumen, filas, p.textoSinCoordinador(), p.maxDesconexiones());
         MotorPlantillas.Resultado resultado = motor.renderizar(molde, datos.raiz());
         List<String> advertencias = new ArrayList<>(resultado.advertencias());
 
@@ -150,7 +150,7 @@ public class ServicioTarjeta {
         if (p.titulo().length() > 300 || p.subtitulo().length() > 500 || p.mensaje().length() > 2000
                 || p.piePagina().length() > 500 || p.encabezadoGrupo().length() > 300
                 || p.tituloDesconexiones().length() > 300 || p.lineaDesconexion().length() > 500
-                || p.tituloSoloDesconexiones().length() > 300) {
+                || p.tituloSoloDesconexiones().length() > 300 || p.textoMasDesconexiones().length() > 300) {
             errores.add("Algún texto de la tarjeta es demasiado largo.");
         }
         if (p.modo() == Modo.VISUAL && p.columnas().stream().noneMatch(PlantillaTarjeta.Columna::visible)) {

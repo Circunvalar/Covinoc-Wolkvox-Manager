@@ -32,20 +32,36 @@ public record PlantillaTarjeta(
         String jsonAvanzado,
         String tituloDesconexiones,
         String lineaDesconexion,
-        String tituloSoloDesconexiones) {
+        String tituloSoloDesconexiones,
+        int maxDesconexiones,
+        String textoMasDesconexiones) {
 
     public static final int MAX_FILAS_LIMITE = 100;
     public static final String TITULO_DESCONEXIONES = "🔌 Desconexiones";
     public static final String LINEA_DESCONEXION = "**{agente}** · desconectado desde las {desde} · lleva {transcurrido}";
     /** Título de la tarjeta cuando un reporte solo trae desconexiones (sin alertas de tiempo). */
     public static final String TITULO_SOLO_DESCONEXIONES = "🔌 Agentes desconectados";
+    /** Máximo de desconexiones que se muestran por coordinador; las demás se resumen en una línea. */
+    public static final int MAX_DESCONEXIONES = 5;
+    public static final int MAX_DESCONEXIONES_LIMITE = 50;
+    public static final String TEXTO_MAS_DESCONEXIONES = "… y {mas_desconexiones} desconectado(s) más";
+
+    /** Para plantillas guardadas antes del máximo de desconexiones por coordinador. */
+    public PlantillaTarjeta(Modo modo, String titulo, ColorTexto colorTitulo, String subtitulo, String mensaje,
+                            boolean agruparPorCoordinador, String encabezadoGrupo, String textoSinCoordinador,
+                            List<Columna> columnas, boolean resaltarExceso, int maxFilas, String piePagina, String jsonAvanzado,
+                            String tituloDesconexiones, String lineaDesconexion, String tituloSoloDesconexiones) {
+        this(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador, encabezadoGrupo, textoSinCoordinador,
+                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, tituloDesconexiones, lineaDesconexion,
+                tituloSoloDesconexiones, 0, null);
+    }
 
     /** Para plantillas guardadas antes del bloque de desconexiones. */
     public PlantillaTarjeta(Modo modo, String titulo, ColorTexto colorTitulo, String subtitulo, String mensaje,
                             boolean agruparPorCoordinador, String encabezadoGrupo, String textoSinCoordinador,
                             List<Columna> columnas, boolean resaltarExceso, int maxFilas, String piePagina, String jsonAvanzado) {
         this(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador, encabezadoGrupo, textoSinCoordinador,
-                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, null, null, null);
+                columnas, resaltarExceso, maxFilas, piePagina, jsonAvanzado, null, null, null, 0, null);
     }
 
     public enum Modo { VISUAL, AVANZADO }
@@ -127,7 +143,9 @@ public record PlantillaTarjeta(
                 null,
                 TITULO_DESCONEXIONES,
                 LINEA_DESCONEXION,
-                TITULO_SOLO_DESCONEXIONES);
+                TITULO_SOLO_DESCONEXIONES,
+                MAX_DESCONEXIONES,
+                TEXTO_MAS_DESCONEXIONES);
     }
 
     /** Completa valores vacíos con los de por defecto y deja todas las columnas una vez. */
@@ -164,12 +182,14 @@ public record PlantillaTarjeta(
                 jsonAvanzado,
                 tituloDesconexiones == null || tituloDesconexiones.isBlank() ? TITULO_DESCONEXIONES : tituloDesconexiones,
                 lineaDesconexion == null || lineaDesconexion.isBlank() ? LINEA_DESCONEXION : lineaDesconexion,
-                tituloSoloDesconexiones == null || tituloSoloDesconexiones.isBlank() ? TITULO_SOLO_DESCONEXIONES : tituloSoloDesconexiones);
+                tituloSoloDesconexiones == null || tituloSoloDesconexiones.isBlank() ? TITULO_SOLO_DESCONEXIONES : tituloSoloDesconexiones,
+                maxDesconexiones < 1 ? MAX_DESCONEXIONES : Math.min(maxDesconexiones, MAX_DESCONEXIONES_LIMITE),
+                textoMasDesconexiones == null || textoMasDesconexiones.isBlank() ? TEXTO_MAS_DESCONEXIONES : textoMasDesconexiones);
     }
 
     public PlantillaTarjeta conMaxFilas(int filas) {
         return new PlantillaTarjeta(modo, titulo, colorTitulo, subtitulo, mensaje, agruparPorCoordinador,
                 encabezadoGrupo, textoSinCoordinador, columnas, resaltarExceso, filas, piePagina, jsonAvanzado,
-                tituloDesconexiones, lineaDesconexion, tituloSoloDesconexiones);
+                tituloDesconexiones, lineaDesconexion, tituloSoloDesconexiones, maxDesconexiones, textoMasDesconexiones);
     }
 }

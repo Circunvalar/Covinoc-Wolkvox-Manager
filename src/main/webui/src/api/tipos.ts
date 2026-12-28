@@ -291,6 +291,8 @@ export interface PlantillaTarjeta {
   tituloDesconexiones: string;
   lineaDesconexion: string;
   tituloSoloDesconexiones: string;
+  maxDesconexiones: number;
+  textoMasDesconexiones: string;
 }
 
 export interface AyudaTarjeta {
