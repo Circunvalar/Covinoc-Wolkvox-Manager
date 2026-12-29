@@ -15,7 +15,8 @@ export function Marco() {
   const sesion = useSesion();
   const ubicacion = useLocation();
   const enConfiguracion = ubicacion.pathname.startsWith('/configuracion');
-  const enOtra = ['/usuarios', '/clave'].some((r) => ubicacion.pathname.startsWith(r));
+  const enBitacora = ubicacion.pathname.startsWith('/bitacora');
+  const enOtra = ['/usuarios', '/clave'].some((r) => ubicacion.pathname.startsWith(r)) || enBitacora;
 
   let contenido = <Outlet />;
   if (sesion.isPending) contenido = <Cargando />;
@@ -34,6 +35,7 @@ export function Marco() {
               </Link>
               <nav className="pestanas" aria-label="Secciones">
                 <Link to="/" className="pestana" aria-current={!enConfiguracion && !enOtra ? 'page' : undefined}>Operaciones</Link>
+                <Link to="/bitacora" className="pestana" aria-current={enBitacora ? 'page' : undefined}>Bitácora</Link>
                 <Link to="/configuracion" className="pestana" aria-current={enConfiguracion ? 'page' : undefined}>Configuración</Link>
               </nav>
             </Group>

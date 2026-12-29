@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, Group, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Badge, Button, Group, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { api, textoError } from '../../api/cliente';
@@ -31,6 +31,16 @@ export function Campanas() {
     }
   };
 
+  const cambiar = async (c: Campana, ruta: string, cuerpo: object, texto: string) => {
+    try {
+      await api.put(`/operaciones/${op.id}/campanas/${c.id}/${ruta}`, cuerpo);
+      aviso(texto, 'exito');
+      await recargar(op.id);
+    } catch (e) {
+      aviso(textoError(e), 'error');
+    }
+  };
+
   return (
     <>
       <Seccion titulo="Campañas de la operación"
@@ -40,12 +50,24 @@ export function Campanas() {
         {campanas.data && (campanas.data.length === 0
           ? <Text c="dimmed" size="sm">Aún no hay campañas en esta operación. Agrégalas abajo desde la lista de Wolkvox o escribiendo su ID.</Text>
           : (
-            <Tabla columnas={['ID', 'Campaña', 'Tipo', 'Agregada', '']}>
+            <Tabla anchoMinimo={860} columnas={['ID', 'Campaña', 'Tipo', 'Marcación', 'Activa hoy', 'Agregada', '']}>
               {campanas.data.map((c) => (
                 <Table.Tr key={c.id}>
                   <Table.Td fw={700}>{c.campaignId}</Table.Td>
                   <Table.Td>{c.nombre}{c.skillId && <Text size="xs" c="dimmed">Skill {c.skillId}</Text>}</Table.Td>
                   <Table.Td><Badge variant="light" color={c.tipo === 'preview' ? 'cobalto' : 'cyan'}>{c.tipo}</Badge></Table.Td>
+                  <Table.Td>
+                    {c.tipo === 'preview'
+                      ? <Text size="xs" c="dimmed">PREVIEW</Text>
+                      : <Select size="xs" w={130} aria-label={`Marcación de ${c.campaignId}`} data={['PREDICTIVA', 'ROBOT', 'BLASTER']}
+                        value={c.tipoMarcacion} allowDeselect={false}
+                        onChange={(v) => v && v !== c.tipoMarcacion && cambiar(c, 'marcacion', { tipo: v }, `${c.campaignId}: marcación ${v}.`)} />}
+                  </Table.Td>
+                  <Table.Td>
+                    <Switch size="sm" aria-label={`${c.campaignId} activa hoy`} checked={c.activaHoy}
+                      onChange={(e) => cambiar(c, 'activa', { activa: e.currentTarget.checked },
+                        e.currentTarget.checked ? `${c.campaignId} entra al cierre de hoy.` : `${c.campaignId} ya no está activa hoy.`)} />
+                  </Table.Td>
                   <Table.Td><Text size="xs" c="dimmed">{fechaHora(c.agregadaEn)} · {c.agregadaPor}</Text></Table.Td>
                   <Table.Td>
                     <Group justify="flex-end">

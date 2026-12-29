@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
-import { Button, Checkbox, Code, Group, SegmentedControl, Select, Stack, Table, Text, TextInput, Title, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Checkbox, Code, Group, NumberInput, SegmentedControl, Select, Stack, Table, Text, TextInput, Title, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { IconDownload, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api, textoError, urlDescarga } from '../api/cliente';
-import { DIVISIONES, type Coordinador, type Info, type ListaCoordinadores, type ReporteDivision, type TotalReporte } from '../api/tipos';
+import { DIVISIONES, type Coordinador, type Info, type ListaCoordinadores, type ReporteDivision, type TotalReporte, type AjustesBitacora as AjustesBitacoraTipo } from '../api/tipos';
 import { aviso } from '../componentes/avisos';
+import { CampoRuta } from '../componentes/ExploradorCarpetas';
 import { CajaError, Cargando, Mensaje } from '../componentes/Mensajes';
 import { Datos, Encabezado, Seccion } from '../componentes/Pagina';
 import { Tabla } from '../componentes/Tabla';
@@ -28,6 +29,7 @@ export function Configuracion() {
         </Seccion>
       </div>
       {info.isPending ? null : <ReportesDivision hoy={(info.data?.horaServidor ?? new Date().toISOString()).slice(0, 10)} />}
+      <AjustesBitacora />
       <Coordinadores />
     </Stack>
   );
@@ -243,5 +245,53 @@ function FilaCoordinador({ c }: { c: Coordinador }) {
       </Table.Td>
       <Table.Td><Button size="compact-xs" variant="default" disabled={!cambiado} loading={guardando} onClick={guardar}>Guardar</Button></Table.Td>
     </Table.Tr>
+  );
+}
+
+/** Rutas de la bitácora y del cierre del día, y la pausa entre envíos a Wolkvox. */
+function AjustesBitacora() {
+  const cliente = useQueryClient();
+  const consulta = useQuery({ queryKey: ['bitacora', 'ajustes'], queryFn: () => api.get<AjustesBitacoraTipo>('/bitacora/ajustes') });
+  const [valores, setValores] = useState<AjustesBitacoraTipo | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [errores, setErrores] = useState<string[]>([]);
+  useEffect(() => { if (consulta.data) setValores(consulta.data); }, [consulta.data]);
+  const v = valores;
+  const cambiar = (c: Partial<AjustesBitacoraTipo>) => setValores((x) => (x ? { ...x, ...c } : x));
+  const guardar = async () => {
+    if (!v) return;
+    setGuardando(true);
+    setErrores([]);
+    try {
+      cliente.setQueryData(['bitacora', 'ajustes'], await api.put<AjustesBitacoraTipo>('/bitacora/ajustes', v));
+      cliente.invalidateQueries({ queryKey: ['bitacora'] });
+      aviso('Ajustes de la bitácora guardados.', 'exito');
+    } catch (e) {
+      const err = e as { errores?: string[] };
+      setErrores(err.errores?.length ? err.errores : [textoError(e)]);
+    } finally {
+      setGuardando(false);
+    }
+  };
+  return (
+    <Seccion titulo="Bitácora y cargue"
+      descripcion="Una bitácora para todas las operaciones. La manual solo se lee; la app escribe Bitacora-app.xlsx y Bitacora-consolidada.xlsx en la carpeta de salida (la sincronizada con OneDrive).">
+      {consulta.isPending && <Cargando />}
+      {consulta.isError && <CajaError error={consulta.error} />}
+      {v && (
+        <Stack gap="sm">
+          <CampoRuta archivo etiqueta="Bitácora manual (solo lectura)" descripcion="El Excel que se edita a mano en SharePoint, sincronizado en este computador."
+            valor={v.rutaManual ?? ''} onCambio={(r) => cambiar({ rutaManual: r })} />
+          <CampoRuta etiqueta="Carpeta de salida" descripcion="Donde la app deja sus archivos de bitácora."
+            valor={v.carpetaSalida ?? ''} onCambio={(r) => cambiar({ carpetaSalida: r })} />
+          <CampoRuta etiqueta="Carpeta de exportes del cierre" descripcion="Donde se guardan los exportes del cierre del día en este computador."
+            valor={v.carpetaExportes ?? ''} onCambio={(r) => cambiar({ carpetaExportes: r })} />
+          <NumberInput label="Pausa entre envíos a Wolkvox (segundos)" description="Entre bloques del cargue y entre remarcaciones. Entre 5 y 300."
+            min={5} max={300} w={320} value={v.pausaSegundos} onChange={(n) => cambiar({ pausaSegundos: Number(n) || 0 })} />
+          {errores.length > 0 && <Mensaje tipo="error" titulo="No se guardó" lista={errores} />}
+          <Group justify="flex-end"><Button loading={guardando} onClick={guardar}>Guardar</Button></Group>
+        </Stack>
+      )}
+    </Seccion>
   );
 }

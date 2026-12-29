@@ -124,6 +124,8 @@ export interface Campana {
   agregadaPor: string;
   agregadaEn: string;
   exporteHoy: Exporte | null;
+  tipoMarcacion: string;
+  activaHoy: boolean;
 }
 
 export interface CampanaWolkvox {
@@ -501,4 +503,100 @@ export interface VistaPreviaAvance {
   tarjetas: unknown[];
   bytes: number[];
   advertencias: string[];
+}
+
+// ---- Cargue de listas y bitácora ----
+
+export interface VistaBase {
+  archivo: string;
+  formato: 'PREDICTIVA' | 'PREVIEW' | '';
+  registros: number;
+  bloques: number;
+  cargable: boolean;
+  motivos: string[];
+  troncal: string;
+}
+
+export type EstadoCargue = 'EN_COLA' | 'CARGANDO' | 'CARGADA' | 'REVISAR' | 'ERROR';
+
+export interface FilaBitacora {
+  id: number;
+  operacionId: number;
+  campanaId: number;
+  campaignId: string;
+  nombreCampana: string | null;
+  nombreLista: string;
+  horaInicio: string;
+  horaFinal: string;
+  registrosCargados: number;
+  totalGestionado: number | null;
+  estrategiaMarcacion: string | null;
+  descargaInforme: string | null;
+  troncal: string | null;
+  remarcaciones: number;
+  estadoCargue: EstadoCargue;
+  bloquesConfirmados: number;
+  bloquesTotal: number;
+  mensaje: string | null;
+  observacion: string;
+}
+
+export interface EstadoCargueOperacion {
+  carpeta: string | null;
+  bases: VistaBase[];
+  aviso: string | null;
+  filasHoy: FilaBitacora[];
+  cargando: boolean;
+}
+
+export interface SolicitudCargue {
+  archivo: string;
+  campanaId: number;
+  horaInicio: string;
+  horaFinal: string;
+}
+
+export interface AjustesBitacora {
+  rutaManual: string | null;
+  carpetaSalida: string | null;
+  carpetaExportes: string | null;
+  pausaSegundos: number;
+}
+
+export interface CampanaActiva {
+  campanaId: number;
+  operacionId: number;
+  operacion: string;
+  campaignId: string;
+  nombre: string;
+  tipo: string;
+  conBase: boolean;
+}
+
+export interface DiaBitacora {
+  fecha: string;
+  filas: FilaBitacora[];
+  activas: CampanaActiva[];
+  ajustes: AjustesBitacora;
+  estado: { ultimoEmparejado: string | null; pendienteEscribir: boolean; ultimoError: string | null };
+}
+
+export interface ResultadoCierre {
+  campanaId: number;
+  campaignId: string;
+  gestionados: number | null;
+  archivo: string | null;
+  error: string | null;
+}
+
+export interface ResultadoRemarcar {
+  remarcados: number;
+  fallidos: string[];
+}
+
+export interface ListadoCarpetas {
+  ruta: string;
+  padre: string | null;
+  carpetas: { nombre: string; ruta: string }[];
+  archivos: { nombre: string; ruta: string }[];
 }

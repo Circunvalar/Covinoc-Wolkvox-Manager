@@ -13,6 +13,7 @@ import { Avance } from './paginas/operacion/Avance';
 import { AvanceMensaje } from './paginas/operacion/AvanceMensaje';
 import { DatosOperacion } from './paginas/operacion/DatosOperacion';
 import { Cargue } from './paginas/operacion/Cargue';
+import { Bitacora } from './paginas/Bitacora';
 import { MarcoAlertas } from './paginas/operacion/alertas/MarcoAlertas';
 import { Envio } from './paginas/operacion/alertas/Envio';
 import { Planta } from './paginas/operacion/alertas/Planta';
@@ -35,6 +36,7 @@ export const enrutador = createHashRouter([
       { index: true, element: <Panel /> },
       { path: 'nueva', element: <NuevaOperacion /> },
       { path: 'configuracion', element: <Configuracion /> },
+      { path: 'bitacora', element: <Bitacora /> },
       { path: 'usuarios', element: <Usuarios /> },
       { path: 'clave', element: <CambiarClave /> },
       {

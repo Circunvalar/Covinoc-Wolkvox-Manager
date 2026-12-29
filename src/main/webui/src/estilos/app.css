@@ -188,3 +188,10 @@ body { background: var(--fondo); -webkit-font-smoothing: antialiased; font-featu
   .diseno-operacion { flex-direction: column; align-items: stretch !important; }
   .menu-operacion { width: 100% !important; min-width: 0 !important; position: static; }
 }
+
+/* Explorador de carpetas (cargue y bitácora) */
+.fila-explorador { display: block; width: 100%; padding: 6px 8px; border-radius: var(--mantine-radius-sm); }
+.fila-explorador:hover { background: var(--mantine-color-default-hover); }
+.problemas-base { margin: 0; padding-left: 18px; font-size: var(--mantine-font-size-xs); color: var(--mantine-color-red-text); }
+.flex-1 { flex: 1; min-width: 260px; }
+.lista-explorador { max-height: 340px; overflow-y: auto; }

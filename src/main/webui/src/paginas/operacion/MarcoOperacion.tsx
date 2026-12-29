@@ -87,8 +87,7 @@ export function MarcoOperacion() {
               <Apartado key={ruta} to={`${base}/alertas/${ruta}`} label={titulo} />
             ))}
           </EnlaceMenu>
-          <Apartado to={`${base}/cargue`} label="Cargue de listas" leftSection={<IconUpload size={18} />}
-            rightSection={<Badge size="xs" color="gray" variant="light">pronto</Badge>} />
+          <Apartado to={`${base}/cargue`} label="Cargue de listas" leftSection={<IconUpload size={18} />} />
           <Apartado to={`${base}/datos`} label="Datos de la operación" leftSection={<IconSettings size={18} />} />
         </Card>
         <Stack gap="md" flex={1} miw={0}>
