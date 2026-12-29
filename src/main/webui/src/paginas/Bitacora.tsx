@@ -148,7 +148,7 @@ export function Bitacora() {
                           onChange={(e) => setSeleccion((s) => e.currentTarget.checked ? [...s, c.campanaId] : s.filter((x) => x !== c.campanaId))} /></Table.Td>
                         <Table.Td>{c.operacion}</Table.Td>
                         <Table.Td fw={700}>{c.campaignId}<Text size="xs" c="dimmed">{c.nombre}</Text></Table.Td>
-                        <Table.Td><Badge variant="light" color={c.tipo === 'preview' ? 'cobalto' : 'cyan'}>{c.tipo}</Badge></Table.Td>
+                        <Table.Td><Badge variant="light" color={c.tipo === 'preview' ? 'acero' : 'cyan'}>{c.tipo}</Badge></Table.Td>
                         <Table.Td className="numero">{f?.remarcaciones ?? '—'}</Table.Td>
                         <Table.Td>{f?.descargaInforme || '—'}</Table.Td>
                         <Table.Td>

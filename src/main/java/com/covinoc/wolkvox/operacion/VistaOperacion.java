@@ -34,6 +34,7 @@ public record VistaOperacion(
         List<String> skillsSeleccionadas,
         String perfilActivo,
         Campanas campanas,
+        long carguesHoy,
         LocalDateTime actualizadaEn,
         String actualizadaPor,
         long version) {

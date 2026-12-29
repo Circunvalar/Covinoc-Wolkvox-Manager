@@ -66,7 +66,7 @@ function Formulario() {
 
   return (
     <>
-      <Seccion titulo="Datos de la operación">
+      <Seccion titulo="Servidor y token">
         <form onSubmit={guardar} noValidate>
           <Stack>
             {!op.division && <Mensaje tipo="aviso" titulo="Esta operación no tiene división. Elígela para saber de qué base sale su planta activa." />}

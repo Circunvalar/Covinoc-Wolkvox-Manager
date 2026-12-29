@@ -55,7 +55,7 @@ export function Campanas() {
                 <Table.Tr key={c.id}>
                   <Table.Td fw={700}>{c.campaignId}</Table.Td>
                   <Table.Td>{c.nombre}{c.skillId && <Text size="xs" c="dimmed">Skill {c.skillId}</Text>}</Table.Td>
-                  <Table.Td><Badge variant="light" color={c.tipo === 'preview' ? 'cobalto' : 'cyan'}>{c.tipo}</Badge></Table.Td>
+                  <Table.Td><Badge variant="light" color={c.tipo === 'preview' ? 'acero' : 'cyan'}>{c.tipo}</Badge></Table.Td>
                   <Table.Td>
                     {c.tipo === 'preview'
                       ? <Text size="xs" c="dimmed">PREVIEW</Text>

@@ -15,15 +15,8 @@ import { DatosOperacion } from './paginas/operacion/DatosOperacion';
 import { Cargue } from './paginas/operacion/Cargue';
 import { Bitacora } from './paginas/Bitacora';
 import { MarcoAlertas } from './paginas/operacion/alertas/MarcoAlertas';
-import { Envio } from './paginas/operacion/alertas/Envio';
-import { Planta } from './paginas/operacion/alertas/Planta';
-import { Skills } from './paginas/operacion/alertas/Skills';
-import { Reglas } from './paginas/operacion/alertas/Reglas';
-import { Perfiles } from './paginas/operacion/alertas/Perfiles';
-import { Tarjeta } from './paginas/operacion/alertas/Tarjeta';
-import { Reportes } from './paginas/operacion/alertas/Reportes';
-import { Excepciones } from './paginas/operacion/alertas/Excepciones';
-import { Desconexiones } from './paginas/operacion/alertas/Desconexiones';
+import { EnvioYTarjeta, PlantaYSkills, ReglasYPerfiles, Seguimiento } from './paginas/operacion/alertas/PestanasAlertas';
+import { Apartado } from './paginas/operacion/Apartado';
 
 /**
  * Rutas con # (p. ej. /#/operacion/3/exportes): el servidor siempre entrega la misma página y no
@@ -44,28 +37,46 @@ export const enrutador = createHashRouter([
         element: <MarcoOperacion />,
         children: [
           { index: true, element: <Navigate to="campanas" replace /> },
-          { path: 'campanas', element: <Campanas /> },
-          { path: 'exportes', element: <Exportes /> },
-          { path: 'avance', element: <Avance /> },
-          { path: 'avance/mensaje', element: <AvanceMensaje /> },
+          {
+            element: <Apartado titulo="Campañas y exportes" descripcion="Las campañas de Wolkvox de esta operación y sus exportes del día."
+              pestanas={(b) => [[`${b}/campanas`, 'Campañas'], [`${b}/exportes`, 'Exportes del día']]} />,
+            children: [
+              { path: 'campanas', element: <Campanas /> },
+              { path: 'exportes', element: <Exportes /> },
+            ],
+          },
+          {
+            element: <Apartado titulo="Avance preview" descripcion="Avance de las campañas preview y su envío a Teams."
+              pestanas={(b) => [[`${b}/avance`, 'Campañas y envío', true], [`${b}/avance/mensaje`, 'Mensaje de Teams']]} />,
+            children: [
+              { path: 'avance', element: <Avance /> },
+              { path: 'avance/mensaje', element: <AvanceMensaje /> },
+            ],
+          },
           {
             path: 'alertas',
             element: <MarcoAlertas />,
             children: [
               { index: true, element: <Navigate to="envio" replace /> },
-              { path: 'envio', element: <Envio /> },
-              { path: 'planta', element: <Planta /> },
-              { path: 'skills', element: <Skills /> },
-              { path: 'reglas', element: <Reglas /> },
-              { path: 'perfiles', element: <Perfiles /> },
-              { path: 'tarjeta', element: <Tarjeta /> },
-              { path: 'reportes', element: <Reportes /> },
-              { path: 'excepciones', element: <Excepciones /> },
-              { path: 'desconexiones', element: <Desconexiones /> },
+              { path: 'envio', element: <EnvioYTarjeta /> },
+              { path: 'planta', element: <PlantaYSkills /> },
+              { path: 'reglas', element: <ReglasYPerfiles /> },
+              { path: 'seguimiento', element: <Seguimiento /> },
+              // Pantallas que ahora son parte de una pestaña
+              { path: 'tarjeta', element: <Navigate to="../envio" replace /> },
+              { path: 'skills', element: <Navigate to="../planta" replace /> },
+              { path: 'perfiles', element: <Navigate to="../reglas" replace /> },
+              ...['reportes', 'excepciones', 'desconexiones'].map((p) => ({ path: p, element: <Navigate to="../seguimiento" replace /> })),
             ],
           },
-          { path: 'cargue', element: <Cargue /> },
-          { path: 'datos', element: <DatosOperacion /> },
+          {
+            element: <Apartado titulo="Cargue de listas" descripcion="Carga las bases de la carpeta en las campañas de Wolkvox." />,
+            children: [{ path: 'cargue', element: <Cargue /> }],
+          },
+          {
+            element: <Apartado titulo="Datos de la operación" descripcion="Nombre, división, servidor y token de Wolkvox." />,
+            children: [{ path: 'datos', element: <DatosOperacion /> }],
+          },
           // Direcciones de la versión anterior de la página
           { path: 'general', element: <Navigate to="../datos" replace /> },
           ...['planta', 'skills', 'reglas', 'perfiles', 'tarjeta', 'reportes'].map((p) => (

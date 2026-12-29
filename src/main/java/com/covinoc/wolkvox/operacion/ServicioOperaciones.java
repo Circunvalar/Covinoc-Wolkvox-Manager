@@ -10,6 +10,7 @@ import com.covinoc.wolkvox.fuente.ConectorWolkvox;
 import com.covinoc.wolkvox.persistencia.AsignacionPlanta;
 import com.covinoc.wolkvox.persistencia.Campana;
 import com.covinoc.wolkvox.persistencia.ExporteCampana;
+import com.covinoc.wolkvox.persistencia.FilaBitacora;
 import com.covinoc.wolkvox.persistencia.Operacion;
 import com.covinoc.wolkvox.persistencia.PerfilAlertas;
 import com.covinoc.wolkvox.persistencia.Regla;
@@ -344,6 +345,7 @@ public class ServicioOperaciones {
                 op.perfilActivo == null ? null : Optional.ofNullable(PerfilAlertas.buscar(op.id, op.perfilActivo))
                         .map(p -> p.nombre).orElse(null),
                 campanas(op.id),
+                FilaBitacora.count("operacionId = ?1 and fecha = ?2", op.id, LocalDate.now(reloj)),
                 op.actualizadaEn,
                 op.actualizadaPor,
                 op.version);

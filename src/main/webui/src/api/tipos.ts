@@ -43,6 +43,7 @@ export interface Operacion {
   skillsSeleccionadas: string[];
   perfilActivo: string | null;
   campanas: { total: number; exportadasHoy: number };
+  carguesHoy: number;
   actualizadaEn: string | null;
   actualizadaPor: string | null;
   version: number;

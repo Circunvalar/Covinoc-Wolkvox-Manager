@@ -1,37 +1,28 @@
-import { Anchor, Badge, Card, Group, NavLink as EnlaceMenu, Stack, Title } from '@mantine/core';
-import { IconArrowLeft, IconBell, IconChartBar, IconDownload, IconListDetails, IconSettings, IconUpload } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Anchor, Stack } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useParams } from 'react-router';
 import { api } from '../../api/cliente';
 import type { Operacion } from '../../api/tipos';
-import { CajaError, Cargando, InsigniaActiva } from '../../componentes/Mensajes';
+import { CajaError, Cargando } from '../../componentes/Mensajes';
 import { claseDivision } from '../Panel';
 import type { ContextoOperacion } from './contexto';
 
-/** Enlace del menú lateral, marcado cuando es la pantalla abierta. */
-function Apartado({ to, label, leftSection, rightSection, exacto = false }: {
-  to: string; label: string; leftSection?: ReactNode; rightSection?: ReactNode; exacto?: boolean;
-}) {
+const DIVISION: Record<string, string> = { ASSET: 'Asset', ACTIVITY: 'Activity', SEP: 'SEP' };
+
+/** Entrada del menú lateral; se marca cuando la dirección abierta empieza por alguna de `rutas`. */
+function Entrada({ to, rutas, texto, dato }: { to: string; rutas: string[]; texto: string; dato?: ReactNode }) {
   const { pathname } = useLocation();
-  const activo = pathname === to || (!exacto && pathname.startsWith(to + '/'));
-  return <EnlaceMenu component={Link} to={to} label={label} leftSection={leftSection} rightSection={rightSection} active={activo}
-    aria-current={activo ? 'page' : undefined} />;
+  const activa = rutas.some((r) => pathname === r || pathname.startsWith(r + '/'));
+  return (
+    <Link to={to} className="menu-enlace" aria-current={activa ? 'page' : undefined}>
+      <span>{texto}</span>
+      {dato !== undefined && dato !== null && <small>{dato}</small>}
+    </Link>
+  );
 }
 
-const ALERTAS: [string, string][] = [
-  ['envio', 'Envío y horario'],
-  ['planta', 'Planta activa'],
-  ['skills', 'Skills'],
-  ['reglas', 'Reglas de tiempo'],
-  ['perfiles', 'Perfiles'],
-  ['tarjeta', 'Tarjeta de Teams'],
-  ['reportes', 'Reportes'],
-  ['excepciones', 'Excepciones del día'],
-  ['desconexiones', 'Desconexiones'],
-];
-
-/** Página de una operación: encabezado y menú de apartados a la izquierda. */
+/** Página de una operación: menú lateral de cinco apartados y, a la derecha, el apartado abierto. */
 export function MarcoOperacion() {
   const id = Number(useParams().id);
   const consulta = useQuery({
@@ -45,7 +36,7 @@ export function MarcoOperacion() {
     return (
       <Stack>
         <CajaError error={consulta.error} />
-        <Anchor component={Link} to="/">← Volver a las operaciones</Anchor>
+        <Anchor component={Link} to="/">Volver a las operaciones</Anchor>
       </Stack>
     );
   }
@@ -55,45 +46,24 @@ export function MarcoOperacion() {
   const contexto: ContextoOperacion = { op };
 
   return (
-    <Stack gap="md" className={claseDivision(op.division)}>
-      <Anchor component={Link} to="/" size="sm"><Group gap={4}><IconArrowLeft size={14} />Operaciones</Group></Anchor>
-      <Stack gap={8}>
-        <Group gap="sm" align="center">
-          <Title order={1}>{op.nombre}</Title>
-          <InsigniaActiva activa={op.activa} />
-        </Group>
-        <div className="operacion-meta">
-          <span className="titulo-division">{op.division ?? 'Sin división'}</span>
-          <span>Servidor <b>{op.servidorWolkvox}</b></span>
-          <span>Token <b>{op.tokenOculto}</b></span>
-          {op.vehiculo && <span>Vehículo <b>{op.vehiculo}</b></span>}
+    <div className={`diseno-operacion ${claseDivision(op.division)}`}>
+      <nav className="menu-operacion pegajoso" aria-label="Apartados de la operación">
+        <div className="menu-cabeza">
+          <b className="titulo-division">{op.nombre}</b>
+          <span>Servidor {op.servidorWolkvox}{op.division ? `, ${DIVISION[op.division]}` : ''}</span>
         </div>
+        <Entrada to={`${base}/campanas`} rutas={[`${base}/campanas`, `${base}/exportes`]} texto="Campañas y exportes"
+          dato={total ? `${exportadasHoy}/${total}` : null} />
+        <Entrada to={`${base}/cargue`} rutas={[`${base}/cargue`]} texto="Cargue de listas"
+          dato={op.carguesHoy ? op.carguesHoy : null} />
+        <Entrada to={`${base}/avance`} rutas={[`${base}/avance`]} texto="Avance preview" />
+        <Entrada to={`${base}/alertas`} rutas={[`${base}/alertas`]} texto="Alertas" dato={op.activa ? 'Encendidas' : 'Apagadas'} />
+        <Entrada to={`${base}/datos`} rutas={[`${base}/datos`]} texto="Datos de la operación" />
+      </nav>
+      <Stack gap="sm" miw={0}>
+        <div className="migas"><Link to="/">Operaciones</Link> › {op.nombre}</div>
+        <Outlet context={contexto} />
       </Stack>
-
-      <Group align="flex-start" gap="lg" wrap="nowrap" className="diseno-operacion">
-        <Card withBorder padding="xs" w={250} miw={250} radius="lg" className="pegajoso menu-operacion" component="nav" aria-label="Apartados de la operación">
-          <Apartado to={`${base}/campanas`} label="Campañas"
-            leftSection={<IconListDetails size={18} />} rightSection={<Badge size="sm" variant="light">{total}</Badge>} />
-          <Apartado to={`${base}/exportes`} label="Exportes"
-            leftSection={<IconDownload size={18} />}
-            rightSection={total ? <Badge size="sm" variant="light" color={exportadasHoy === total ? 'teal' : 'yellow'}>{exportadasHoy}/{total}</Badge> : null} />
-          <EnlaceMenu label="Avance preview" leftSection={<IconChartBar size={18} />} defaultOpened childrenOffset={28}>
-            <Apartado to={`${base}/avance`} label="Campañas y envío" exacto />
-            <Apartado to={`${base}/avance/mensaje`} label="Mensaje de Teams" />
-          </EnlaceMenu>
-          <EnlaceMenu label="Alertas a Teams" leftSection={<IconBell size={18} />} defaultOpened childrenOffset={28}
-            rightSection={op.activa ? <Badge size="sm" color="teal" variant="light">activas</Badge> : null}>
-            {ALERTAS.map(([ruta, titulo]) => (
-              <Apartado key={ruta} to={`${base}/alertas/${ruta}`} label={titulo} />
-            ))}
-          </EnlaceMenu>
-          <Apartado to={`${base}/cargue`} label="Cargue de listas" leftSection={<IconUpload size={18} />} />
-          <Apartado to={`${base}/datos`} label="Datos de la operación" leftSection={<IconSettings size={18} />} />
-        </Card>
-        <Stack gap="md" flex={1} miw={0}>
-          <Outlet context={contexto} />
-        </Stack>
-      </Group>
-    </Stack>
+    </div>
   );
 }

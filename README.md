@@ -30,22 +30,29 @@ Los datos quedan en la carpeta `datos/` (base de datos local).
 
 ## Uso
 
+La página de inicio muestra las operaciones en cuadros pequeños, separados por división (Asset,
+Activity y SEP), con un buscador y un filtro por división. Cada cuadro dice cómo van las alertas,
+los exportes y los cargues de hoy; un clic lo abre. Dentro de una operación el menú lateral tiene
+cinco apartados: **Campañas y exportes**, **Cargue de listas**, **Avance preview**, **Alertas**
+(con las pestañas *Envío y tarjeta*, *Planta y skills*, *Reglas y perfiles* y *Seguimiento del día*)
+y **Datos de la operación**.
+
 | Quiero… | Dónde |
 |---|---|
 | Crear una operación | **+ Nueva operación**: división (ASSET, ACTIVITY o SEP), nombre, servidor y token de Wolkvox, enlace de Teams. El botón *Probar conexión* verifica el token antes de guardar. |
 | Poner el correo de cada coordinador | **Configuración** > *Coordinadores*: salen de las tablas de las 3 divisiones; el correo queda en `datos/coordinadores.xlsx`, que también puedes abrir y corregir (ciérralo antes de guardar desde la página). |
 | Ver las alertas de toda una división | **Configuración** > *Reportes por división*: totales por campaña, coordinador, estado y día, y Excel. |
-| Agentes de la campaña (planta activa) | Se leen de la tabla de su división en la base analítica, filtrada por su **vehículo** (solo lectura). ASSET trae la extensión de Wolkvox; ACTIVITY y SEP se cruzan por documento con Wolkvox. Como respaldo, en Operación → **Planta activa** se puede subir un Excel. |
-| Elegir qué skills se reportan (filtro principal) | Operación → **Skills**: marcar una o varias. Se puede escribir una skill para buscarla en la planta y en Wolkvox, o consultar en Wolkvox las skills de todos los agentes. |
-| Cambiar rápido de configuración | Operación → **Perfiles**: 3 perfiles fijos por operación. Cada uno guarda reglas, skills y envío a Teams; *Aplicar* lo activa. |
-| Ver todas las alertas del día | Operación → **Reportes** → *Alertas del día*: totales por skill y Excel del día. |
+| Agentes de la campaña (planta activa) | Se leen de la tabla de su división en la base analítica, filtrada por su **vehículo** (solo lectura). ASSET trae la extensión de Wolkvox; ACTIVITY y SEP se cruzan por documento con Wolkvox. Como respaldo, en Operación → **Alertas** → *Planta y skills* se puede subir un Excel. |
+| Elegir qué skills se reportan (filtro principal) | Operación → **Alertas** → *Planta y skills*: marcar una o varias. Se puede escribir una skill para buscarla en la planta y en Wolkvox, o consultar en Wolkvox las skills de todos los agentes. |
+| Cambiar rápido de configuración | Operación → **Alertas** → *Reglas y perfiles*: 3 perfiles fijos por operación. Cada uno guarda reglas, skills y envío a Teams; *Aplicar* lo activa. |
+| Ver todas las alertas del día | Operación → **Alertas** → *Seguimiento del día* → *Alertas del día*: totales por skill y Excel del día. |
 | Crear usuarios | Menú de la sesión (arriba a la derecha) → **Usuarios** (solo el usuario maestro del `.env`). |
 | Modo claro u oscuro, cerrar sesión | Botón sol/luna y menú de la sesión (barra superior), o **Configuración**. |
-| Definir los tiempos límite (alertas) | Operación → **Reglas**: tabla de estados y minutos. Los estados que llegan de Wolkvox aparecen para agregarlos con un clic. También se puede exportar/importar en Excel. |
-| Personalizar la tarjeta de Teams | Operación → **Tarjeta de Teams**: editor visual con vista previa en vivo, o modo avanzado (JSON). *Enviar prueba* la manda al canal. |
-| Generar un reporte ya | Botón **Generar reporte ahora** (en la lista o en la pestaña Reportes). |
-| Ver reportes anteriores y su Excel | Operación → **Reportes**. |
-| Encender / apagar los automáticos | Botón **Activar reportes automáticos** de la operación. |
+| Definir los tiempos límite (alertas) | Operación → **Alertas** → *Reglas y perfiles*: tabla de estados y minutos. Los estados que llegan de Wolkvox aparecen para agregarlos con un clic. También se puede exportar/importar en Excel. |
+| Personalizar la tarjeta de Teams | Operación → **Alertas** → *Envío y tarjeta*: editor visual con vista previa en vivo, o modo avanzado (JSON). *Enviar prueba* la manda al canal. |
+| Generar un reporte ya | Operación → **Alertas** → *Seguimiento del día* → *Reporte manual*. |
+| Ver reportes anteriores y su Excel | Operación → **Alertas** → *Seguimiento del día* → *Historial*. |
+| Encender / apagar los automáticos | Operación → **Alertas** → *Envío y tarjeta*. |
 
 ### Reportes automáticos en horas fijas
 
@@ -214,7 +221,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.9.0-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.10.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):

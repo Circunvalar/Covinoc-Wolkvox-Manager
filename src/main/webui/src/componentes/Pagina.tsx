@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, Stack, Text, Title } from '@mantine/core';
 
 /** Título de la pantalla con descripción y botones a la derecha. */
 export function Encabezado({ titulo, descripcion, acciones, nivel = 1 }: {
@@ -16,12 +16,12 @@ export function Encabezado({ titulo, descripcion, acciones, nivel = 1 }: {
   );
 }
 
-/** Tarjeta con título (una sección de la pantalla). */
+/** Una sección de la pantalla: título, descripción y una línea fina que la separa de la siguiente. */
 export function Seccion({ titulo, descripcion, acciones, children }: {
   titulo?: ReactNode; descripcion?: ReactNode; acciones?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <Card withBorder padding="lg" radius="lg">
+    <Box component="section" className="seccion">
       <Stack gap="md">
         {(titulo || acciones) && (
           <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
@@ -35,7 +35,7 @@ export function Seccion({ titulo, descripcion, acciones, children }: {
         {!titulo && !acciones && descripcion && <Text c="dimmed" size="sm">{descripcion}</Text>}
         {children}
       </Stack>
-    </Card>
+    </Box>
   );
 }
 

@@ -7,7 +7,7 @@ const op: Operacion = {
   servidorWolkvox: '0042', tokenOculto: '••••abcd', tieneWebhook: false, webhookOculto: null, enviarTeams: true,
   incluirTodosLosAgentes: true, coordinadorDefectoNombre: null, coordinadorDefectoCorreo: null, proximoReporte: null,
   ultimoReporte: null, reglasActivas: 0, agentesPlanta: 0, plantaCargadoEn: null, plantaOrigen: 'ARCHIVO',
-  skillsSeleccionadas: [], perfilActivo: null, campanas: { total: 0, exportadasHoy: 0 }, actualizadaEn: null,
+  skillsSeleccionadas: [], perfilActivo: null, campanas: { total: 0, exportadasHoy: 0 }, carguesHoy: 0, actualizadaEn: null,
   actualizadaPor: null, version: 0,
 };
 

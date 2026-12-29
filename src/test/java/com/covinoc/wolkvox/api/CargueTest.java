@@ -155,6 +155,7 @@ class CargueTest {
         given().get(ruta).then().body("filasHoy[0].registrosCargados", equalTo(2))
                 .body("filasHoy[0].estrategiaMarcacion", equalTo("ROBOT"))
                 .body("filasHoy[0].troncal", equalTo("957"));
+        given().get("/api/operaciones/" + op).then().statusCode(200).body("carguesHoy", equalTo(1));
         assertTrue(pedidos.stream().anyMatch(p -> p.startsWith("POST api=add_record&type_campaign=predictive&campaign_id=7301&campaign_status=stop")),
                 pedidos.toString());
 

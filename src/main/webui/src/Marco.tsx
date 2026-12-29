@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import { ActionIcon, Avatar, Badge, Box, Button, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { IconBell, IconChevronDown, IconKey, IconLogout, IconMoon, IconPlus, IconSun, IconUsers } from '@tabler/icons-react';
+import { ActionIcon, Avatar, Badge, Box, Container, Group, Indicator, Menu, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
+import { IconBell, IconChevronDown, IconKey, IconLogout, IconMoon, IconSun, IconUsers } from '@tabler/icons-react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api/cliente';
@@ -30,7 +30,7 @@ export function Marco() {
           <Group h="100%" justify="space-between" wrap="nowrap" gap="md">
             <Group h="100%" gap="md" wrap="nowrap">
               <Link to="/" className="barra-marca">
-                <img src="/img/icono.svg" alt="" width={28} height={28} />
+                <img src="/img/icono.svg" alt="" width={24} height={24} />
                 <span className="solo-ancho">Covinoc Wolkvox <small>Manager</small></span>
               </Link>
               <nav className="pestanas" aria-label="Secciones">
@@ -40,8 +40,6 @@ export function Marco() {
               </nav>
             </Group>
             <Group gap={6} wrap="nowrap">
-              <Button component={Link} to="/nueva" size="sm" radius="xl" className="solo-ancho" leftSection={<IconPlus size={16} />}>Nueva operación</Button>
-              <ActionIcon component={Link} to="/nueva" size="lg" radius="xl" className="solo-movil" aria-label="Nueva operación"><IconPlus size={18} /></ActionIcon>
               <Notificaciones />
               <BotonTema />
               <MenuSesion />
@@ -72,7 +70,7 @@ function Notificaciones() {
     <Menu position="bottom-end" width={320}>
       <Menu.Target>
         <Indicator disabled={lista.length === 0} color="red" size={16} label={lista.length > 99 ? '99+' : lista.length} offset={4}>
-          <ActionIcon variant="subtle" color="gray" size="lg"
+          <ActionIcon variant="subtle" color="gray" size="lg" className="barra-boton"
             aria-label={lista.length ? `${lista.length} desconexión(es) en revisión` : 'Avisos de desconexión'}>
             <IconBell size={18} />
           </ActionIcon>
@@ -83,7 +81,7 @@ function Notificaciones() {
         {consulta.isError && <Menu.Item disabled>No se pudieron consultar los avisos.</Menu.Item>}
         {!consulta.isError && lista.length === 0 && <Menu.Item disabled>No hay avisos pendientes.</Menu.Item>}
         {[...porOperacion.values()].map((grupo) => (
-          <Menu.Item key={grupo[0].operacionId} component={Link} to={`/operacion/${grupo[0].operacionId}/alertas/desconexiones`}
+          <Menu.Item key={grupo[0].operacionId} component={Link} to={`/operacion/${grupo[0].operacionId}/alertas/seguimiento`}
             leftSection={<Badge color="red" variant="light" size="sm">{grupo.length}</Badge>}>
             <Text size="sm" fw={550} truncate>{grupo[0].operacion}</Text>
             <Text size="xs" c="dimmed" truncate>
@@ -102,7 +100,7 @@ function BotonTema() {
   const oscuro = useComputedColorScheme('light') === 'dark';
   return (
     <Tooltip label={oscuro ? 'Modo claro' : 'Modo oscuro'}>
-      <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Cambiar modo claro u oscuro"
+      <ActionIcon variant="subtle" color="gray" size="lg" className="barra-boton" aria-label="Cambiar modo claro u oscuro"
         onClick={() => setColorScheme(oscuro ? 'light' : 'dark')}>
         {oscuro ? <IconSun size={18} /> : <IconMoon size={18} />}
       </ActionIcon>
@@ -117,9 +115,9 @@ function MenuSesion() {
   return (
     <Menu position="bottom-end" width={220}>
       <Menu.Target>
-        <UnstyledButton aria-label="Opciones de la sesión">
+        <UnstyledButton aria-label="Opciones de la sesión" className="barra-usuario">
           <Group gap={8} wrap="nowrap">
-            <Avatar size={30} radius="xl" color="cobalto" variant="light">{(s.nombre || "?").slice(0, 1).toUpperCase()}</Avatar>
+            <Avatar size={28} radius="xl" color="acero" variant="filled">{(s.nombre || "?").slice(0, 1).toUpperCase()}</Avatar>
             <Text size="sm" fw={550} maw={160} className="solo-ancho" truncate title={s.usuario ?? ''}>{s.nombre}</Text>
             <IconChevronDown size={14} className="solo-ancho" />
           </Group>

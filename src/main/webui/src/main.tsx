@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest';
+import '@fontsource-variable/public-sans';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import 'virtual:variables-tema.css';
