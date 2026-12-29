@@ -54,6 +54,12 @@ public class ServicioExportes {
     public record ArchivoTodas(Path archivo, String nombre, List<ResultadoCampana> resultados) {
     }
 
+    /** Ve el JSON de Wolkvox antes de borrarlo (p. ej. para contar lo gestionado sin otra consulta). */
+    @FunctionalInterface
+    public interface ConJson {
+        void ver(Path json) throws IOException, FuenteDatosException;
+    }
+
     private final Set<String> enCurso = ConcurrentHashMap.newKeySet();
 
     @Inject
@@ -76,7 +82,33 @@ public class ServicioExportes {
             throw new EnCursoException("Ya se está generando el exporte de la campaña " + campana.campaignId + ". Espera a que termine.");
         }
         try {
-            return generar(op, campana, auditoria.usuario());
+            return generar(op, campana, auditoria.usuario(), null);
+        } finally {
+            enCurso.remove(clave);
+        }
+    }
+
+    /**
+     * Una sola descarga: guarda el Excel en una carpeta de este computador (la de exportes del cierre
+     * del día) y deja ver el JSON a {@code conJson}. Devuelve el nombre del archivo guardado.
+     */
+    public String guardarEnCarpeta(long operacionId, long campanaId, Path carpeta, ConJson conJson, String usuario)
+            throws FuenteDatosException, InterruptedException, IOException {
+        ConexionOperacion.Datos op = conexiones.de(operacionId);
+        Campana campana = campana(operacionId, campanaId);
+        String clave = operacionId + ":" + campanaId;
+        if (!enCurso.add(clave)) {
+            throw new EnCursoException("Ya se está generando el exporte de la campaña " + campana.campaignId + ".");
+        }
+        try {
+            ArchivoExporte a = generar(op, campana, usuario, conJson);
+            try {
+                Files.createDirectories(carpeta);
+                Files.copy(a.archivo(), carpeta.resolve(a.nombre()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(a.archivo());
+            }
+            return a.nombre();
         } finally {
             enCurso.remove(clave);
         }
@@ -106,7 +138,7 @@ public class ServicioExportes {
                     continue;
                 }
                 try {
-                    ArchivoExporte a = generar(op, c, usuario);
+                    ArchivoExporte a = generar(op, c, usuario, null);
                     try {
                         salida.putNextEntry(new ZipEntry(a.nombre()));
                         Files.copy(a.archivo(), salida);
@@ -181,7 +213,7 @@ public class ServicioExportes {
         }
     }
 
-    private ArchivoExporte generar(ConexionOperacion.Datos op, Campana c, String usuario)
+    private ArchivoExporte generar(ConexionOperacion.Datos op, Campana c, String usuario, ConJson conJson)
             throws FuenteDatosException, InterruptedException, IOException {
         String nombre = NombreExporte.generar(c.campaignId, TipoCampana.desde(c.tipoWolkvox), c.nombre, LocalDate.now(reloj));
         Path json = Files.createTempFile("wolkvox-exporte-", ".json");
@@ -189,6 +221,9 @@ public class ServicioExportes {
         try {
             CodigosActividad codigos = codigosActividad(op);
             wolkvox.descargarExporte(op.servidor(), op.token(), c.campaignId, json);
+            if (conJson != null) {
+                conJson.ver(json);
+            }
             xlsx = Files.createTempFile("exporte-", ".xlsx");
             ResumenExporte resumen = ConversionExporte.convertir(json, xlsx, codigos,
                     ConversionExporte.formato(TipoCampana.desde(c.tipoWolkvox)));
