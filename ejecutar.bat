@@ -2,7 +2,7 @@
 REM Abre Covinoc Wolkvox Manager: inicia el servidor y abre la página en el navegador.
 REM La primera vez compila la aplicación (necesita Maven).
 cd /d "%~dp0"
-set JAR=target\covinoc-wolkvox-manager-4.7.0-runner.jar
+set JAR=target\covinoc-wolkvox-manager-4.8.0-runner.jar
 
 if not exist "%JAR%" (
     echo Compilando la aplicacion por primera vez...

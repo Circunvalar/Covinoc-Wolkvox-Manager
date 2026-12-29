@@ -142,12 +142,19 @@ class InformeAvanceTest {
                     List.of(libro.getSheetName(0), libro.getSheetName(1), libro.getSheetName(2), libro.getSheetName(3)));
             XSSFSheet hoja = libro.getSheet("Asignadas");
             DataFormatter f = new DataFormatter();
-            assertEquals("EXT", f.formatCellValue(hoja.getRow(3).getCell(0)));
-            assertEquals("%", f.formatCellValue(hoja.getRow(3).getCell(6)));
+            assertEquals("COORDINADOR", f.formatCellValue(hoja.getRow(3).getCell(1)), "arriba el resumen por coordinador");
+            assertEquals("1021 Mora Norte", f.formatCellValue(hoja.getRow(3).getCell(2)), "una columna por campaña asignada");
             assertEquals(1, hoja.getTables().size(), "formato de tabla con filtros");
             assertTrue(hoja.getTables().get(0).getCTTable().isSetAutoFilter());
-            assertEquals(1, hoja.getSheetConditionalFormatting().getNumConditionalFormattings(), "escala de color en el %");
-            assertEquals("0%", f.formatCellValue(hoja.getRow(4).getCell(6)), "el % más bajo primero");
+            int inicio = hoja.getTables().get(0).getStartRowIndex();
+            assertEquals("% DE GESTIÓN", f.formatCellValue(hoja.getRow(inicio).getCell(6)));
+            assertEquals(12, hoja.getTables().get(0).getEndRowIndex() - inicio, "una fila por agente en la campaña");
+            assertEquals(2, hoja.getSheetConditionalFormatting().getNumConditionalFormattings(), "escala en el resumen y barra en el %");
+            XSSFSheet free = libro.getSheet("Free");
+            int iFree = free.getTables().get(0).getStartRowIndex();
+            assertEquals(List.of("ID", "AGENTE", "COORD", "CAMPAÑA", "GESTIONADOS", "% DEL TOTAL"),
+                    java.util.stream.IntStream.range(0, 6).mapToObj(c -> f.formatCellValue(free.getRow(iFree).getCell(c))).toList(),
+                    "sin columna de tipo: va por hojas");
             Sheet campanas = libro.getSheet("Campañas");
             assertEquals("TOTAL", f.formatCellValue(campanas.getRow(6).getCell(0)));
             Files.write(carpeta.resolve("avance.xlsx"), out.toByteArray());
@@ -180,15 +187,17 @@ class InformeAvanceTest {
         JsonNode t = tarjeta(r.mensajes().get(0));
         assertEquals("1.5", t.get("version").asText());
         String texto = t.toString();
-        assertTrue(texto.contains("Bases asignadas") && texto.contains("Bases free") && texto.contains("Por coordinador"));
+        assertTrue(texto.contains("Por coordinador") && !texto.contains("Bases asignadas") && !texto.contains("Bases free"),
+                "de fábrica sin asesores: van en el Excel");
         assertTrue(texto.contains("\"style\":\"attention\"") && texto.contains("\"style\":\"good\""));
         assertTrue(texto.contains("Cobranza · 2026-12-23 10:00"));
         assertTrue(texto.contains("Coordinadores: <at>Jorge Ramírez</at>, <at>Laura Martínez</at>, Sin planta"));
         JsonNode entidades = t.get("msteams").get("entities");
         assertEquals(2, entidades.size(), "los dos coordinadores con correo quedan etiquetados");
         assertEquals("laura.martinez@empresa.com", entidades.get(1).get("mentioned").get("id").asText());
+        JsonNode conAsesores = tarjeta(MensajeAvance.armar(EjemploAvance.informe("Cobranza", AHORA, true), conTodosLosBloques()).mensajes().get(0));
         assertEquals(List.of("1002", "Luis Pérez", "Laura Martínez", "45", "40", "5", "11%"),
-                filas(t, "CARGADOS").stream().filter(f -> f.get(0).equals("1002")).findFirst().orElseThrow());
+                filas(conAsesores, "CARGADOS").stream().filter(f -> f.get(0).equals("1002")).findFirst().orElseThrow());
         assertEquals("Total", filas(t, "CAMPAÑA").get(2).get(1));
         assertTrue(r.advertencias().isEmpty(), r.advertencias().toString());
     }
@@ -262,9 +271,9 @@ class InformeAvanceTest {
 
     @Test
     void sePartePorTamanoSinPerderAgentes() throws Exception {
-        List<byte[]> pocos = MensajeAvance.armar(mixto(6), PlantillaAvance.porDefecto()).mensajes();
+        List<byte[]> pocos = MensajeAvance.armar(mixto(6), conTodosLosBloques()).mensajes();
         assertEquals(1, pocos.size());
-        List<byte[]> muchos = MensajeAvance.armar(mixto(150), PlantillaAvance.porDefecto()).mensajes();
+        List<byte[]> muchos = MensajeAvance.armar(mixto(150), conTodosLosBloques()).mensajes();
         assertTrue(muchos.size() > 1, "150 agentes no caben en una sola tarjeta");
         int filas = 0;
         for (int n = 0; n < muchos.size(); n++) {
@@ -274,6 +283,16 @@ class InformeAvanceTest {
             filas += filas(t, "PENDIENTE").stream().filter(f -> f.size() == 7 && f.get(0).startsWith("6")).count();
         }
         assertEquals(150, filas, "no se pierde ningún agente al partir");
+    }
+
+    /** El mensaje de fábrica con todas las tablas visibles (también asesores y free). */
+    private static PlantillaAvance conTodosLosBloques() {
+        PlantillaAvance d = PlantillaAvance.porDefecto();
+        List<PlantillaAvance.Bloque> b = d.bloques().stream()
+                .map(x -> new PlantillaAvance.Bloque(x.tipo(), x.titulo(), true, x.columnas())).toList();
+        return new PlantillaAvance(d.modo(), d.titulo(), d.colorTitulo(), d.subtitulo(), d.mensaje(), d.envio(), d.coordinadores(),
+                d.lineaCoordinadores(), d.encabezadoCoordinador(), b, d.orden(), d.soloPorDebajoDe(), d.colores(), d.rojoHasta(),
+                d.amarilloHasta(), d.piePagina(), d.jsonAvanzado());
     }
 
     @Test

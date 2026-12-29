@@ -111,8 +111,10 @@ public record PlantillaAvance(
 
     public static PlantillaAvance porDefecto() {
         List<Bloque> bloques = new ArrayList<>();
+        // El detalle por asesor va en el Excel del avance: de fábrica, Teams muestra campañas y coordinadores
         for (TipoBloque t : TipoBloque.values()) {
-            bloques.add(new Bloque(t, t.tituloPorDefecto(), true,
+            boolean visible = t == TipoBloque.CAMPANAS || t == TipoBloque.COORDINADORES;
+            bloques.add(new Bloque(t, t.tituloPorDefecto(), visible,
                     t.campos().stream().map(c -> new Columna(c.variable(), c.tituloPorDefecto(), true)).toList()));
         }
         return new PlantillaAvance(Modo.VISUAL, "📊 Avance preview", ColorTexto.ACCENT,

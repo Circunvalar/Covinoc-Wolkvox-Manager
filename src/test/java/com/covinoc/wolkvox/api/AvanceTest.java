@@ -157,10 +157,18 @@ class AvanceTest {
             assertFalse(libro.getSheetName(1).equals("Free"), "solo asignadas");
             XSSFSheet hoja = libro.getSheet("Asignadas");
             DataFormatter f = new DataFormatter();
-            // Orden: coordinador (Laura, luego Sin planta) y % de menor a mayor
-            assertEquals(List.of("1002", "Agente 2", "Laura Coordinadora", "3", "3", "0", "0%"), fila(hoja, 4, f));
-            assertEquals(List.of("1001", "Agente 1", "Laura Coordinadora", "2", "1", "1", "50%"), fila(hoja, 5, f));
-            assertEquals(List.of("9999", "", "Sin planta", "1", "0", "1", "100%"), fila(hoja, 6, f));
+            // Resumen por coordinador: % de su campaña y total (gestionados / clientes)
+            assertEquals(List.of("COORDINADOR", "2001 Mora Asignada", "TOTAL"), fila(hoja, 3, f).subList(1, 4));
+            assertEquals(List.of("Laura Coordinadora", "20%", "20%"), fila(hoja, 4, f).subList(1, 4));
+            assertEquals(List.of("Sin planta", "100%", "100%"), fila(hoja, 5, f).subList(1, 4));
+            assertEquals(List.of("TOTAL", "33%", "33%"), fila(hoja, 6, f).subList(1, 4));
+            // Detalle: una fila por agente y campaña, por coordinador y nombre
+            assertEquals(List.of("ID", "AGENTE", "COORD", "CAMPAÑA", "CLIENTES", "GESTIONADOS", "% DE GESTIÓN", "SIN GESTIONAR"),
+                    fila(hoja, 8, f));
+            assertEquals(List.of("1001", "Agente 1", "Laura Coordinadora", "2001 Mora Asignada", "2", "1", "50%", "1"), fila(hoja, 9, f));
+            assertEquals(List.of("1002", "Agente 2", "Laura Coordinadora", "2001 Mora Asignada", "3", "0", "0%", "3"), fila(hoja, 10, f));
+            assertEquals(List.of("9999", "", "Sin planta", "2001 Mora Asignada", "1", "1", "100%", "0"), fila(hoja, 11, f));
+            assertEquals(1, hoja.getTables().size(), "el detalle es una tabla con filtros");
         }
     }
 
@@ -195,8 +203,8 @@ class AvanceTest {
         assertEquals(antes + 1, recibidosTeams.size());
         String tarjeta = recibidosTeams.get(recibidosTeams.size() - 1);
         assertTrue(tarjeta.contains("Avance preview") && tarjeta.contains("\"type\":\"Table\""), tarjeta);
-        assertTrue(tarjeta.contains("Bases asignadas") && tarjeta.contains("Bases free"));
-        assertTrue(tarjeta.contains("Agente 3"), "free: el agente 1003 gestionó 2");
+        assertTrue(tarjeta.contains("Por coordinador"), tarjeta);
+        assertFalse(tarjeta.contains("Bases asignadas") || tarjeta.contains("Agente 3"), "el detalle por asesor va en el Excel");
         assertFalse(tarjeta.contains("Cliente"), "no van datos de clientes");
         given().get(ruta("/avance")).then().body("ultimoResultado", containsString("Enviado: 1 mensaje(s), 2 campaña(s)"));
     }
@@ -290,7 +298,7 @@ class AvanceTest {
 
     private static List<String> fila(XSSFSheet hoja, int r, DataFormatter f) {
         List<String> valores = new java.util.ArrayList<>();
-        for (int c = 0; c < 7; c++) {
+        for (int c = 0; c < 8; c++) {
             valores.add(f.formatCellValue(hoja.getRow(r).getCell(c)));
         }
         return valores;

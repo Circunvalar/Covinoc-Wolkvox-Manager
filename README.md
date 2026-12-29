@@ -103,10 +103,16 @@ a partir del mismo exporte (`campaign_15`), cruzado con la planta activa (nombre
   GESTIONADOS y %. **Base free** (cualquier agente toma cualquier registro): por agente salen solo
   GESTIONADOS y su parte del total. Cada campaña puede marcarse como asignada o free, o dejar que se
   detecte sola: es asignada si hay registros sin gestionar (`CLEAN`) que ya traen agente.
-- **Excel** (de una campaña o del avance general de las campañas marcadas): hojas Asignadas, Free,
-  Por coordinador y Campañas, en formato de tabla (filtros en el encabezado) con escala de color en
-  el %. Sin macros. Solo queda en el equipo de quien lo descarga.
-- **Teams**: la misma tabla en una tarjeta (Adaptive Card con `Table`), con el % en rojo, amarillo o
+- **Excel** (de una campaña o del avance general de las campañas marcadas) con el resumen por asesor:
+  - Hojas **Asignadas** y **Free**: arriba el resumen por coordinador (una columna por campaña de ese
+    tipo y el total, con escala de color; en asignadas el % = gestionados / clientes, en free los
+    gestionados) y abajo una tabla con filtros con una fila por agente en cada campaña (ID, AGENTE,
+    COORD, CAMPAÑA, CLIENTES, GESTIONADOS, % DE GESTIÓN con barra de datos, SIN GESTIONAR; en free
+    GESTIONADOS y % DEL TOTAL de esa campaña).
+  - Hojas **Por coordinador** y **Campañas**.
+  - Valores ya calculados: sin fórmulas ni macros. Solo queda en el equipo de quien lo descarga.
+- **Teams**: de fábrica, campañas y coordinadores (el detalle por asesor va en el Excel; las tablas
+  de asesores se pueden volver a mostrar en el editor del mensaje). Va en una tarjeta (Adaptive Card con `Table`), con el % en rojo, amarillo o
   verde. Si no cabe en una tarjeta se envía en varias ("parte 1 de N"). Puede enviarse a mano o
   automáticamente cada cierto tiempo (mínimo 15 minutos) dentro de un horario, al enlace de las
   alertas o a uno propio. Funciona aunque las alertas estén apagadas.
@@ -171,7 +177,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.7.0-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.8.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):

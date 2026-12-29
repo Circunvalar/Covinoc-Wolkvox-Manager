@@ -21,16 +21,25 @@ import java.util.TreeMap;
  */
 public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCampana> campanas,
                             List<FilaAgente> asignadas, List<FilaFree> free, List<FilaCoordinador> coordinadores,
-                            Map<String, String> correos) {
+                            Map<String, String> correos, List<FilaDetalle> detalle) {
 
-    /** correos: nombre del coordinador -> correo de la planta (para etiquetarlo en Teams). */
+    /**
+     * correos: nombre del coordinador -> correo de la planta (para etiquetarlo en Teams).
+     * detalle: una fila por agente en cada campaña (para el Excel por asesor).
+     */
     public InformeAvance {
         correos = correos == null ? Map.of() : Map.copyOf(correos);
+        detalle = detalle == null ? List.of() : List.copyOf(detalle);
+    }
+
+    public InformeAvance(String operacion, LocalDateTime fecha, List<FilaCampana> campanas, List<FilaAgente> asignadas,
+                         List<FilaFree> free, List<FilaCoordinador> coordinadores, Map<String, String> correos) {
+        this(operacion, fecha, campanas, asignadas, free, coordinadores, correos, List.of());
     }
 
     public InformeAvance(String operacion, LocalDateTime fecha, List<FilaCampana> campanas, List<FilaAgente> asignadas,
                          List<FilaFree> free, List<FilaCoordinador> coordinadores) {
-        this(operacion, fecha, campanas, asignadas, free, coordinadores, Map.of());
+        this(operacion, fecha, campanas, asignadas, free, coordinadores, Map.of(), List.of());
     }
 
     public static final String SIN_PLANTA = "Sin planta";
@@ -50,6 +59,17 @@ public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCamp
 
     /** Agente en campañas free: lo que gestionó y su parte del total gestionado. */
     public record FilaFree(String ext, String nombre, String coordinador, int gestionados, double participacion) {
+    }
+
+    /**
+     * Un agente en una campaña. En una asignada: sus registros (cargados), gestionados y %. En una free:
+     * cargados en 0 y porcentaje = su parte de lo gestionado en esa campaña.
+     */
+    public record FilaDetalle(String ext, String nombre, String coordinador, String campaignId, String campana,
+                              boolean asignada, int cargados, int gestionados, double porcentaje) {
+        public int pendientes() {
+            return cargados - gestionados;
+        }
     }
 
     public record FilaCoordinador(String coordinador, int agentes, int cargados, int pendientes, int gestionados,
@@ -147,7 +167,27 @@ public record InformeAvance(String operacion, LocalDateTime fecha, List<FilaCamp
         porCoordinador.forEach((nombre, t) -> coordinadores.add(
                 new FilaCoordinador(nombre, t[0], t[1], t[1] - t[2], t[2], porcentaje(t[2], t[1]), t[3])));
         coordinadores.sort(Comparator.comparing(f -> ordenCoordinador(f.coordinador())));
-        return new InformeAvance(operacion, fecha, campanas, filasAsignadas, filasFree, coordinadores, correos);
+
+        List<FilaDetalle> detalle = new ArrayList<>();
+        Map<String, Integer> ordenCampana = new HashMap<>();
+        for (ConteoCampana c : conteos) {
+            ordenCampana.putIfAbsent(c.campaignId(), ordenCampana.size());
+            Map<String, int[]> porAgente = new TreeMap<>();
+            if (c.asignada()) {
+                c.cargadosPorAgente().forEach((ext, n) -> porAgente.computeIfAbsent(ext, k -> new int[2])[0] += n);
+            }
+            c.gestionadosPorAgente().forEach((ext, n) -> porAgente.computeIfAbsent(ext, k -> new int[2])[1] += n);
+            porAgente.forEach((ext, n) -> {
+                String[] p = persona.apply(ext);
+                detalle.add(new FilaDetalle(ext, p[0], p[1], c.campaignId(), c.nombre(), c.asignada(),
+                        c.asignada() ? n[0] : 0, n[1],
+                        c.asignada() ? porcentaje(n[1], n[0]) : porcentaje(n[1], c.gestionados())));
+            });
+        }
+        detalle.sort(Comparator.comparing((FilaDetalle f) -> ordenCoordinador(f.coordinador()))
+                .thenComparing(f -> Textos.normalizar(f.nombre())).thenComparing(FilaDetalle::ext)
+                .thenComparingInt(f -> ordenCampana.get(f.campaignId())));
+        return new InformeAvance(operacion, fecha, campanas, filasAsignadas, filasFree, coordinadores, correos, detalle);
     }
 
     /** Coordinadores en orden alfabético y "Sin planta" al final. */
