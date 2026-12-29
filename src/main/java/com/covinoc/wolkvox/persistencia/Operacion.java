@@ -142,6 +142,10 @@ public class Operacion extends PanacheEntityBase {
     @Column(name = "avance_plantilla")
     public String avancePlantilla;
 
+    /** Carpeta del computador de donde se leen las bases (.csv) para cargar. */
+    @Column(name = "carpeta_bases")
+    public String carpetaBases;
+
     @Column(name = "creada_en")
     public LocalDateTime creadaEn;
 

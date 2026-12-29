@@ -53,6 +53,18 @@ public class Campana extends PanacheEntityBase {
     @Column(name = "modo_avance")
     public String modoAvance = "DETECTAR";
 
+    /** Para la bitácora: PREDICTIVA, ROBOT o BLASTER (las preview son siempre PREVIEW). */
+    @Column(name = "tipo_marcacion")
+    public String tipoMarcacion = "PREDICTIVA";
+
+    /** Día en que se marcó activa para el cierre; es activa solo si es hoy (se reinicia sola). */
+    @Column(name = "activa_dia")
+    public java.time.LocalDate activaDia;
+
+    public boolean activaEn(java.time.LocalDate dia) {
+        return dia.equals(activaDia);
+    }
+
     public static List<Campana> deOperacion(long operacionId) {
         return list("operacionId = ?1 order by nombre, campaignId", operacionId);
     }
