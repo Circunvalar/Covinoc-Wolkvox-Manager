@@ -49,7 +49,7 @@ public class ServicioCampanas {
                     ultimos.putIfAbsent(e.campanaId, e);
                 }
             }
-            return Campana.deOperacion(operacionId).stream().map(c -> vista(c, ultimos.get(c.id))).toList();
+            return Campana.deOperacion(operacionId).stream().map(c -> vista(c, ultimos.get(c.id), LocalDate.now(reloj))).toList();
         });
     }
 
@@ -93,7 +93,7 @@ public class ServicioCampanas {
             c.agregadaPor = auditoria.usuario();
             c.persist();
             auditoria.registrar("agregar-campana", "operacion=" + operacionId + " campana=" + c.campaignId + " (" + c.nombre + ")");
-            return vista(c, null);
+            return vista(c, null, LocalDate.now(reloj));
         });
     }
 
@@ -113,8 +113,42 @@ public class ServicioCampanas {
                 Campana.deOperacion(operacionId).stream().map(c -> c.campaignId).collect(Collectors.toSet()));
     }
 
-    static VistaCampana vista(Campana c, ExporteCampana ultimo) {
+    static VistaCampana vista(Campana c, ExporteCampana ultimo, LocalDate hoy) {
         return new VistaCampana(c.id, c.campaignId, c.nombre, TipoCampana.desde(c.tipoWolkvox).textoArchivo(), c.tipoWolkvox,
-                c.skillId, c.agregadaPor, c.agregadaEn, ultimo == null ? null : VistaExporte.de(ultimo));
+                c.skillId, c.agregadaPor, c.agregadaEn, ultimo == null ? null : VistaExporte.de(ultimo), c.tipoMarcacion, c.activaEn(hoy));
+    }
+
+    public static final java.util.List<String> MARCACIONES = java.util.List.of("PREDICTIVA", "ROBOT", "BLASTER");
+
+    /** Tipo de marcación de una campaña predictiva (para ESTRATEGIA MARCACION de la bitácora). */
+    public VistaCampana cambiarMarcacion(long operacionId, long campanaId, String tipo) {
+        String t = tipo == null ? "" : tipo.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!MARCACIONES.contains(t)) {
+            throw new com.covinoc.wolkvox.error.ValidacionException("El tipo de marcación debe ser PREDICTIVA, ROBOT o BLASTER.");
+        }
+        return QuarkusTransaction.requiringNew().call(() -> {
+            Campana c = deOperacion(operacionId, campanaId);
+            c.tipoMarcacion = t;
+            auditoria.registrar("marcacion-campana", "operacion=" + operacionId + " campana=" + c.campaignId + " tipo=" + t);
+            return vista(c, null, LocalDate.now(reloj));
+        });
+    }
+
+    /** Marca o desmarca la campaña como activa hoy (entra al cierre del día). Se reinicia sola al cambiar el día. */
+    public VistaCampana marcarActiva(long operacionId, long campanaId, boolean activa) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            Campana c = deOperacion(operacionId, campanaId);
+            c.activaDia = activa ? LocalDate.now(reloj) : null;
+            auditoria.registrar("activa-campana", "operacion=" + operacionId + " campana=" + c.campaignId + " activa=" + activa);
+            return vista(c, null, LocalDate.now(reloj));
+        });
+    }
+
+    private static Campana deOperacion(long operacionId, long campanaId) {
+        Campana c = Campana.findById(campanaId);
+        if (c == null || c.operacionId != operacionId) {
+            throw new NoEncontradoException("La campaña ya no está registrada en esta operación.");
+        }
+        return c;
     }
 }

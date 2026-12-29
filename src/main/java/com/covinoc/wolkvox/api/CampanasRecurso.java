@@ -26,6 +26,24 @@ public class CampanasRecurso {
     public record NuevaCampana(String campaignId) {
     }
 
+    public record Marcacion(String tipo) {
+    }
+
+    public record Activa(boolean activa) {
+    }
+
+    @jakarta.ws.rs.PUT
+    @Path("/{campanaId}/marcacion")
+    public VistaCampana marcacion(@PathParam("id") long id, @PathParam("campanaId") long campanaId, Marcacion datos) {
+        return campanas.cambiarMarcacion(id, campanaId, datos == null ? null : datos.tipo());
+    }
+
+    @jakarta.ws.rs.PUT
+    @Path("/{campanaId}/activa")
+    public VistaCampana activa(@PathParam("id") long id, @PathParam("campanaId") long campanaId, Activa datos) {
+        return campanas.marcarActiva(id, campanaId, datos != null && datos.activa());
+    }
+
     @Inject
     ServicioCampanas campanas;
 

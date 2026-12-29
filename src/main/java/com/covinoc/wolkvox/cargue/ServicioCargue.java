@@ -42,6 +42,11 @@ public class ServicioCargue {
     @Inject
     Clock reloj;
 
+    /** true mientras la operación tiene bases en cola o cargando. */
+    public boolean ocupada(long operacionId) {
+        return motor.ocupada(operacionId);
+    }
+
     public String carpeta(long operacionId) {
         return QuarkusTransaction.joiningExisting().call(() -> operacion(operacionId).carpetaBases);
     }

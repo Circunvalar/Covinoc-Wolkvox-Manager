@@ -11,5 +11,6 @@ import java.time.LocalDateTime;
  * @param exporteHoy  último exporte del día, o null si aún no se ha exportado hoy
  */
 public record VistaCampana(long id, String campaignId, String nombre, String tipo, String tipoWolkvox, String skillId,
-                           String agregadaPor, LocalDateTime agregadaEn, VistaExporte exporteHoy) {
+                           String agregadaPor, LocalDateTime agregadaEn, VistaExporte exporteHoy, String tipoMarcacion,
+                           boolean activaHoy) {
 }
