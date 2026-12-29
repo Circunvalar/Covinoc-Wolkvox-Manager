@@ -209,6 +209,22 @@ class MotorCargueTest {
     }
 
     @Test
+    void segundaBaseTrasUnErrorQuedaEnRevisar() throws Exception {
+        base("A.csv", FormatoBase.PREDICTIVA, 3, "9573001112233");
+        base("B.csv", FormatoBase.PREDICTIVA, 2, "9573001112233");
+        for (int i = 0; i < 4; i++) {
+            guion.add(new ResultadoEnvio.Rechazado("HTTP 500"));
+        }
+        cargar("A.csv", campanaPds);
+        assertEquals(FilaBitacora.Estado.ERROR, fila(campanaPds).estadoCargue);
+        cargar("B.csv", campanaPds);
+        FilaBitacora f = fila(campanaPds);
+        assertEquals(FilaBitacora.Estado.REVISAR, f.estadoCargue, "no puede quedar en CARGANDO ni pasar por CARGADA");
+        assertEquals(2, f.registrosCargados);
+        assertTrue(f.mensaje.contains("1 de 2"), f.mensaje);
+    }
+
+    @Test
     void blasterPorElNombreDeLaLista() throws Exception {
         base("ESP_COBRO_blaster_20261229.csv", FormatoBase.PREDICTIVA, 1, "9573001112233");
         cargar("ESP_COBRO_blaster_20261229.csv", campanaPds);

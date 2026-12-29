@@ -162,8 +162,18 @@ public class MotorCargue {
             }
         }
         actualizar(filaId, f -> {
-            f.estadoCargue = f.bloquesConfirmados >= f.bloquesTotal ? FilaBitacora.Estado.CARGADA : f.estadoCargue;
-            f.mensaje = null;
+            if (f.estadoCargue == FilaBitacora.Estado.EN_COLA) {
+                return; // otra base de la misma campaña entró a la cola: ella decide el estado final
+            }
+            if (f.bloquesConfirmados >= f.bloquesTotal) {
+                f.estadoCargue = FilaBitacora.Estado.CARGADA;
+                f.mensaje = null;
+            } else {
+                // Una base anterior de esta campaña no terminó: la fila no está completa
+                f.estadoCargue = FilaBitacora.Estado.REVISAR;
+                f.mensaje = "Se confirmaron " + f.bloquesConfirmados + " de " + f.bloquesTotal + " bloques de las bases de esta "
+                        + "campaña hoy." + (f.mensaje == null ? "" : " Antes: " + f.mensaje);
+            }
         });
     }
 

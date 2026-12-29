@@ -184,8 +184,10 @@ public class ServicioCargue {
             }
         }
         f.bloquesTotal += ValidadorBase.bloques(b.registros());
+        if (f.estadoCargue != FilaBitacora.Estado.ERROR && f.estadoCargue != FilaBitacora.Estado.REVISAR) {
+            f.mensaje = null; // un problema anterior se conserva para avisarlo al terminar
+        }
         f.estadoCargue = FilaBitacora.Estado.EN_COLA;
-        f.mensaje = null;
         c = Campana.findById(c.id);
         c.activaDia = hoy;
         return f;
