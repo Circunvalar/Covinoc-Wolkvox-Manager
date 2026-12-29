@@ -118,6 +118,43 @@ a partir del mismo exporte (`campaign_15`), cruzado con la planta activa (nombre
   alertas o a uno propio. Funciona aunque las alertas estén apagadas.
 - No se guardan datos de clientes: el exporte se borra en cuanto se cuenta.
 
+## Cargue de listas y bitácora
+
+**Cargue de listas** (en cada operación) lee todas las bases `.csv` de la carpeta de bases de la
+operación (se escoge con **Examinar**) y las revisa antes de dejarlas cargar:
+
+- Separador `;` sin espacios a los lados ni comillas, el mismo número de campos en cada línea y el
+  encabezado exacto: predictiva (36 columnas, termina en `email;recall`) o preview (35, termina en
+  `tel_extra;agent`). Se aceptan UTF-8 (con o sin BOM), Windows-1252 y saltos de línea de Windows.
+- **Troncal**: el número son los últimos 10 dígitos y el prefijo lo que va antes. Con un solo
+  prefijo se carga y se anota en la bitácora; con dos o más, o con números sin prefijo, no se carga.
+- Cada base va a la campaña que escoja quien carga, con su horario de marcación. Se envía en bloques
+  de 10.000 con una pausa entre bloques (30 s por defecto); las predictivas siempre con
+  `campaign_status=stop`. Si Wolkvox rechaza un bloque, se espera 60 s y se reintenta hasta 3
+  veces. Si no se sabe si Wolkvox lo recibió (sin respuesta a tiempo), la base queda en **Revisar** y
+  no se reintenta, para no duplicar registros. Si la app se cierra a mitad de un cargue, al abrirla
+  queda en Revisar.
+
+**Bitácora** (menú superior, una para todas las operaciones):
+
+- Una fila por campaña por día (dos bases a la misma campaña suman registros: "A + B").
+  ESTRATEGIA = NUEVA; ESTRATEGIA MARCACION = PREVIEW, BLASTER si el nombre de la lista lo dice, o el
+  tipo configurado en Campañas (PREDICTIVA, ROBOT o BLASTER).
+- **Remarcar** (predictivas): vuelve a dejar para marcar NO-ANSWER, ANSWER-MACHINE, BUSY, ABANDON,
+  FAILED, CONGESTION, UNKNOWN y NA, con la pausa entre cada uno, y suma 1 a REMARCACIONES. En preview,
+  **+1 remarcación** después de remarcar en Wolkvox. Observaciones por campaña.
+- **Cierre del día**: a las 5 p. m. (o a la hora final de la campaña si es más tarde) para las
+  campañas activas hoy (las cargadas por la app y las marcadas en Campañas); también a mano (todas,
+  una o seleccionadas). Una sola consulta a Wolkvox por campaña da el TOTAL GESTIONADO y el exporte
+  en Excel, que se guarda en la carpeta de exportes de este computador. DESCARGA INFORME queda OK,
+  ERROR o PDT (pasó la hora final sin descarga).
+- **Archivos** (en la carpeta de salida, la sincronizada con OneDrive): `Bitacora-app.xlsx` se
+  reescribe tras cada cambio y `Bitacora-consolidada.xlsx` (manual + app, sin repetidos: gana la fila
+  de la app) cada 30 minutos o con **Emparejar ahora**. Se arman fuera de OneDrive y reemplazan al
+  anterior de una vez. Si el archivo está abierto, queda "pendiente de escribir" y se reintenta cada
+  2 minutos. La bitácora manual solo se lee; nunca se modifica.
+- Rutas y pausa en **Configuración → Bitácora y cargue**.
+
 ## Seguridad
 
 - **Tokens y enlaces de Teams cifrados** (AES-256-GCM) en la base de datos. La página nunca los
@@ -177,7 +214,7 @@ mvn package -Dquarkus.profile=nube
 ```
 mvn quarkus:dev     modo desarrollo (recarga en caliente del Java; sirve la página ya compilada)
 mvn test            pruebas (unitarias + flujo completo con Wolkvox y Teams simulados)
-mvn package         genera target/covinoc-wolkvox-manager-4.8.0-runner.jar (solo Java y Maven)
+mvn package         genera target/covinoc-wolkvox-manager-4.9.0-runner.jar (solo Java y Maven)
 ```
 
 Paquetes (`src/main/java/com/covinoc/wolkvox/`):
