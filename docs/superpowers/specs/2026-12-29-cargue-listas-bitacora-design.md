@@ -24,7 +24,7 @@ bitácora se vea en el archivo de SharePoint (por web) sin escribirla a mano.
 - Escribir en SharePoint por la API de Microsoft (necesita permiso de TI).
 - Estrategia CONTINUA: las campañas se limpian cada mañana, así que toda base de la bitácora es NUEVA.
 - JEFE: queda en blanco hasta definir la lista de valores.
-- Limpiar campañas desde la app, descargar el exporte sola a la hora final, remarcaciones programadas.
+- Limpiar campañas desde la app, remarcaciones programadas.
 - Remarcar campañas preview por la API (Wolkvox solo lo permite en predictivas).
 
 ## Anti-objetivos (sería un fracaso aunque "funcione")
@@ -66,8 +66,8 @@ Elegido A por el usuario ("la a esta completisima vamos con esa").
   de la app (el navegador no entrega rutas reales). Tipo de marcación de cada campaña predictiva:
   PREDICTIVA, ROBOT o BLASTER (las preview son siempre PREVIEW).
 - **General (una bitácora para todas las operaciones):** ruta de la bitácora manual (Excel, solo
-  lectura) y carpeta de OneDrive donde la app escribe sus dos archivos (bitácora de la app y
-  consolidada). Pausa entre envíos (por defecto 30 s).
+  lectura), carpeta de OneDrive donde la app escribe sus dos archivos (bitácora de la app y
+  consolidada), carpeta de exportes del cierre del día y pausa entre envíos (por defecto 30 s).
 
 ### Formato de las bases (.csv)
 
@@ -90,7 +90,8 @@ hora final de marcación, y marca las que va a cargar. Botón **Cargar**. Se ve 
 
 **Troncal:** de TEL1..TEL10 se toman los números no vacíos y distintos de `0`; número = últimos 10
 dígitos (celular empieza por 3, fijo por 60), prefijo = lo que va antes. Un solo prefijo en toda la
-base → esa es la troncal. Varios → se muestran todos y se avisa (no bloquea). Números sin prefijo → aviso.
+base → esa es la troncal y se codifica en la bitácora. Dos o más prefijos → se muestran y **no carga**.
+Números sin prefijo → **no carga** (decisión del constructor: sin prefijo Wolkvox no sabe por dónde marcar).
 
 ### Motor de cargue
 
@@ -100,8 +101,8 @@ base → esa es la troncal. Varios → se muestran todos y se avisa (no bloquea)
 - Si el resultado es **incierto** (se cortó o pasó el tiempo sin respuesta): no se reintenta solo,
   para no duplicar; la base queda en "revisar" mostrando qué bloques sí se confirmaron.
 - Registros cargados = suma de `total_registers` confirmados.
-- Predictiva: `campaign_status` se toma del estado de la campaña si la lista de campañas de Wolkvox lo
-  trae; si no, el analista lo escoge al cargar (por defecto el que use el equipo).
+- Predictiva: siempre `campaign_status=stop` (las campañas siempre están detenidas al cargar; la app
+  solo carga, no inicia ni detiene campañas).
 - Logs: solo nombre de archivo, campaña, número de bloque y cantidades. Nunca datos de clientes ni token.
 
 ### Bitácora (en la base interna de la app)
@@ -128,11 +129,18 @@ Una fila por base cargada por la app en el día. Columnas (mismo encabezado estr
 Si se cargan dos bases a la misma campaña el mismo día, Wolkvox las une: la app suma los registros en
 la misma fila y une los nombres de lista ("A + B").
 
-**Total gestionado:** se consulta el exporte de cada campaña de la bitácora del día una vez después de
-la última hora final (y con un botón "Actualizar gestionado"). Sin guardar datos de clientes.
+**Cierre del día (gestionado + exporte en una sola consulta):** a las 17:00 la app procesa las campañas
+activas del día cuya hora final ya pasó (las de hora final posterior, a su hora final). Por campaña
+descarga una vez el exporte (campaign_15) y con esa misma descarga:
+1. cuenta TOTAL GESTIONADO con la regla del Avance preview (trae código de gestión o `result` ≠ `CLEAN`);
+2. genera el exporte en Excel con el formato y nombre de siempre y lo guarda en la **carpeta de
+   exportes** (configuración general, carpeta del computador que se escoja);
+3. marca DESCARGA INFORME en OK o ERROR.
+También a mano con botones: todas, una sola o las seleccionadas (preview y predictivas). El exporte
+queda además en el historial de exportes de la operación. Sin guardar datos de clientes en la app.
 
-**Bases activas para el reporte:** las cargadas por la app quedan activas; las demás se marcan a mano;
-todas se reinician cada día.
+**Campañas activas del día (para el cierre):** las que tienen una base cargada por la app quedan activas;
+las demás campañas de la operación se pueden marcar a mano; todas se reinician cada día.
 
 ### Remarcar
 
@@ -148,8 +156,11 @@ remarca a mano en Wolkvox).
 - `Bitacora-consolidada.xlsx`: cada 30 min (y con botón "Emparejar ahora") la app lee la bitácora
   manual (solo lectura, mismo encabezado) y junta sus filas con las de la app. Es la que se consulta en
   SharePoint por web.
-- Escritura segura: se escribe a un archivo temporal en la misma carpeta y se reemplaza, para que
-  OneDrive nunca suba un archivo a medio escribir.
+- Escritura segura: el archivo se arma en la carpeta de datos de la app (fuera de OneDrive) y luego
+  reemplaza al de OneDrive en un paso, para que OneDrive nunca suba un archivo a medio escribir.
+- Si el archivo está abierto (bloqueado), la app muestra "Bitácora pendiente de escribir" y reintenta
+  cada 2 minutos. Si una base está en la manual y en la app (misma FECHA, ID_CAMPAÑA y NOMBRE DE
+  LISTA), en la consolidada queda solo la fila de la app. Orden: fecha y hora de inicio.
 
 ## Lo que queda al constructor
 
