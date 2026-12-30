@@ -34,6 +34,19 @@ public enum FormatoBase {
         return columnas;
     }
 
+    /**
+     * Campos que Wolkvox exige en cada registro (esquema de add_record). Si falta alguno rechaza el
+     * registro con "Incomplete fields". La predictiva pide además recall_telephone, que no es columna
+     * de la base: se manda en blanco.
+     */
+    public List<String> camposWolkvox() {
+        List<String> c = new ArrayList<>(columnas.stream().map(FormatoBase::campoWolkvox).toList());
+        if (this == PREDICTIVA) {
+            c.add("recall_telephone");
+        }
+        return List.copyOf(c);
+    }
+
     /** Nombre del campo en el JSON que se envía a Wolkvox. */
     public static String campoWolkvox(String columna) {
         return switch (columna) {

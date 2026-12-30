@@ -207,4 +207,36 @@ class ClienteCargueWolkvoxTest {
         assertTrue(x.motivo().contains("HTTP 500"), x.motivo());
         assertFalse(x.motivo().contains("CLIENTE"), x.motivo());
     }
+
+    @Test
+    void completaLosCamposDelEsquemaDeWolkvox() throws Exception {
+        cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(1));
+        com.fasterxml.jackson.databind.JsonNode r = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(peticiones.get(0).substring(peticiones.get(0).indexOf('['))).get(0);
+        for (String campo : List.of("customer_name", "age", "opt12", "tel10", "tel_extra", "email", "recall_date", "recall_telephone")) {
+            assertTrue(r.has(campo), "predictiva sin " + campo + ": " + r);
+        }
+        assertEquals("CLIENTE 0", r.get("customer_name").asText());
+        assertEquals("", r.get("recall_telephone").asText());
+
+        peticiones.clear();
+        cliente.agregar(servidor(), "t", FormatoBase.PREVIEW, "7002", registros(1));
+        com.fasterxml.jackson.databind.JsonNode v = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(peticiones.get(0).substring(peticiones.get(0).indexOf('['))).get(0);
+        assertTrue(v.has("agent_id"), v.toString());
+        assertFalse(v.has("recall_telephone"), v.toString());
+    }
+
+    @Test
+    void agrupaLosMotivosQueSoloCambianLaPosicion() {
+        status = 404;
+        respuesta = "{\"code\":\"404\",\"error\":\"Not Found\",\"msg\":\"0 records has been added, please validate the data\","
+                + "\"data\":[{\"total_registers\":\"3\",\"total_success\":\"0\",\"total_errors\":\"3\",\"array_errors\":["
+                + "{\"error\":\"Incomplete fields, object position 0\",\"msg\":\"Send the required fields according to the schema\"},"
+                + "{\"error\":\"Incomplete fields, object position 1\",\"msg\":\"Send the required fields according to the schema\"},"
+                + "{\"error\":\"Incomplete fields, object position 2\",\"msg\":\"Send the required fields according to the schema\"}]}]}";
+        ResultadoEnvio.DatosRechazados d = assertInstanceOf(ResultadoEnvio.DatosRechazados.class,
+                cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(3)));
+        assertEquals("Incomplete fields; Send the required fields according to the schema (3)", d.motivo());
+    }
 }

@@ -57,9 +57,20 @@ public class ClienteCargueWolkvox {
     public ResultadoEnvio agregar(String servidor, String token, FormatoBase formato, String campaignId, List<ObjectNode> registros) {
         String consulta = "campaign.php?api=add_record&type_campaign=" + (formato == FormatoBase.PREVIEW ? "preview" : "predictive")
                 + "&campaign_id=" + campaignId + (formato == FormatoBase.PREDICTIVA ? "&campaign_status=stop" : "");
+        // Cada registro con todos los campos del esquema, en blanco los que no trae la base
+        List<ObjectNode> completos = registros.stream().map(r -> {
+            ObjectNode c = json.createObjectNode();
+            formato.camposWolkvox().forEach(campo -> c.put(campo, r.path(campo).asText("")));
+            r.fields().forEachRemaining(f -> {
+                if (!c.has(f.getKey())) {
+                    c.set(f.getKey(), f.getValue());
+                }
+            });
+            return c;
+        }).toList();
         String cuerpo;
         try {
-            cuerpo = json.writeValueAsString(registros);
+            cuerpo = json.writeValueAsString(completos);
         } catch (IOException e) {
             return new ResultadoEnvio.Rechazado("No se pudieron preparar los registros.");
         }
@@ -202,6 +213,9 @@ public class ClienteCargueWolkvox {
         return partes.isEmpty() ? "." : ": " + String.join(", ", partes) + ".";
     }
 
+    private static final java.util.regex.Pattern POSICION =
+            java.util.regex.Pattern.compile("(?i),?\\s*object position\\s*\\d+");
+
     private static final java.util.regex.Pattern CAMPO_MOTIVO =
             java.util.regex.Pattern.compile("(?i).*(error|msg|message|mensaje|motivo|reason|descrip|detail|observ).*");
 
@@ -230,6 +244,8 @@ public class ClienteCargueWolkvox {
                 } else {
                     motivo = "sin motivo";
                 }
+                // Wolkvox agrega la posición de cada registro ("…, object position 3"): sin ella se agrupan
+                motivo = POSICION.matcher(motivo).replaceAll("");
                 conteo.merge(Textos.recortar(motivo.trim(), 150), 1, Integer::sum);
             }
         }
