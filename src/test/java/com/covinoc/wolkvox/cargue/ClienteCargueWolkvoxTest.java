@@ -140,4 +140,71 @@ class ClienteCargueWolkvoxTest {
         assertTrue(p.startsWith("PUT /api/v2/campaign.php?api=recall_records&campaign_id=7001"), p);
         assertTrue(p.endsWith("{\"field\":\"Cod_Machine\",\"value\":\"NO-ANSWER\"}"), p);
     }
+
+    @Test
+    void exitoComoLoDocumentaWolkvox() {
+        // Ejemplo oficial: código 201 y total_registers en blanco
+        status = 201;
+        respuesta = "{\"code\":\"201\",\"error\":null,\"msg\":\"All records has been added successfully\","
+                + "\"data\":[{\"total_registers\":\" \"}]}";
+        assertEquals(new ResultadoEnvio.Confirmado(3), cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(3)));
+    }
+
+    @Test
+    void usaTotalSuccessCuandoViene() {
+        respuesta = "{\"code\":\"201\",\"error\":null,\"msg\":\"ok\","
+                + "\"data\":[{\"total_registers\":\"3\",\"total_success\":\"3\",\"total_errors\":\"0\",\"array_errors\":[]}]}";
+        assertEquals(new ResultadoEnvio.Confirmado(3), cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(3)));
+    }
+
+    @Test
+    void datosRechazadosTraeLosMotivosSinDatosDeClientes() {
+        status = 404;
+        respuesta = "{\"code\":\"404\",\"error\":\"Not Found\",\"msg\":\"0 records has been added, please validate the data\","
+                + "\"data\":[{\"total_registers\":\"3\",\"total_success\":\"0\",\"total_errors\":\"3\",\"array_errors\":["
+                + "{\"customer_name\":\"CLIENTE 0\",\"tel1\":\"9573001112233\",\"error\":\"Invalid phone\"},"
+                + "{\"customer_name\":\"CLIENTE 1\",\"tel1\":\"9573001112233\",\"error\":\"Invalid phone\"},"
+                + "{\"customer_name\":\"CLIENTE 2\",\"tel1\":\"9573001112233\",\"message\":\"Duplicated record\"}]}]}";
+        ResultadoEnvio r = cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(3));
+        ResultadoEnvio.DatosRechazados d = assertInstanceOf(ResultadoEnvio.DatosRechazados.class, r);
+        assertEquals(0, d.aceptados());
+        assertEquals(3, d.rechazados());
+        assertTrue(d.motivo().contains("Invalid phone (2)"), d.motivo());
+        assertTrue(d.motivo().contains("Duplicated record (1)"), d.motivo());
+        assertFalse(d.motivo().contains("CLIENTE"), d.motivo());
+        assertFalse(d.motivo().contains("3001112233"), d.motivo());
+    }
+
+    @Test
+    void datosRechazadosSinMotivoDiceQueCamposTrae() {
+        status = 404;
+        respuesta = "{\"code\":\"404\",\"error\":\"Not Found\",\"msg\":\"0 records has been added, please validate the data\","
+                + "\"data\":[{\"total_registers\":\"1\",\"total_success\":\"0\",\"total_errors\":\"1\",\"array_errors\":["
+                + "{\"customer_name\":\"CLIENTE 0\",\"tel1\":\"9573001112233\"}]}]}";
+        ResultadoEnvio.DatosRechazados d = assertInstanceOf(ResultadoEnvio.DatosRechazados.class,
+                cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(1)));
+        assertTrue(d.motivo().contains("customer_name, tel1"), d.motivo());
+        assertFalse(d.motivo().contains("CLIENTE"), d.motivo());
+    }
+
+    @Test
+    void parcialCuentaLosAceptados() {
+        respuesta = "{\"code\":\"206\",\"error\":null,\"msg\":\"2 records has been added\","
+                + "\"data\":[{\"total_registers\":\"3\",\"total_success\":\"2\",\"total_errors\":\"1\","
+                + "\"array_errors\":[{\"error\":\"Invalid gender\"}]}]}";
+        ResultadoEnvio.DatosRechazados d = assertInstanceOf(ResultadoEnvio.DatosRechazados.class,
+                cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(3)));
+        assertEquals(2, d.aceptados());
+        assertEquals(1, d.rechazados());
+    }
+
+    @Test
+    void errorHttpNoCopiaLaRespuestaCruda() {
+        status = 500;
+        respuesta = "{\"code\":500,\"error\":\"Server error\",\"detalle\":\"CLIENTE 9 3001112233\"}";
+        ResultadoEnvio.Rechazado x = assertInstanceOf(ResultadoEnvio.Rechazado.class,
+                cliente.agregar(servidor(), "t", FormatoBase.PREDICTIVA, "7001", registros(1)));
+        assertTrue(x.motivo().contains("HTTP 500"), x.motivo());
+        assertFalse(x.motivo().contains("CLIENTE"), x.motivo());
+    }
 }

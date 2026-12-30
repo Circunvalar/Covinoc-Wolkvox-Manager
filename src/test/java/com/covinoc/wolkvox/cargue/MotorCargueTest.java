@@ -167,6 +167,30 @@ class MotorCargueTest {
     }
 
     @Test
+    void datosRechazadosNoSeReintentanYQuedanEnError() throws Exception {
+        base("D.csv", FormatoBase.PREDICTIVA, 5, "9573001112233");
+        guion.add(new ResultadoEnvio.DatosRechazados(0, 5, "Invalid phone (5)"));
+        cargar("D.csv", campanaPds);
+        assertEquals(1, enviados.size(), "un error de datos no se arregla reintentando");
+        assertTrue(pausas.isEmpty(), pausas.toString());
+        FilaBitacora f = fila(campanaPds);
+        assertEquals(FilaBitacora.Estado.ERROR, f.estadoCargue);
+        assertTrue(f.mensaje.contains("Invalid phone (5)"), f.mensaje);
+        assertTrue(f.mensaje.contains("0 de 5"), f.mensaje);
+    }
+
+    @Test
+    void datosRechazadosParcialSumaLosQueEntraron() throws Exception {
+        base("E.csv", FormatoBase.PREDICTIVA, 5, "9573001112233");
+        guion.add(new ResultadoEnvio.DatosRechazados(3, 2, "Invalid gender (2)"));
+        cargar("E.csv", campanaPds);
+        FilaBitacora f = fila(campanaPds);
+        assertEquals(FilaBitacora.Estado.ERROR, f.estadoCargue);
+        assertEquals(3, f.registrosCargados);
+        assertTrue(f.mensaje.contains("3 de 5"), f.mensaje);
+    }
+
+    @Test
     void resultadoInciertoNoSeReintenta() throws Exception {
         base("G.csv", FormatoBase.PREDICTIVA, 15_000, "9573001112233");
         guion.add(new ResultadoEnvio.Confirmado(10_000));

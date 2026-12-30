@@ -147,6 +147,20 @@ public class MotorCargue {
                     marcarRevisar(filaId, numero, x.motivo());
                     return;
                 }
+                if (r instanceof ResultadoEnvio.DatosRechazados d) {
+                    esperaPendiente.put(op.id(), Duration.ofSeconds(pausaSegundos()));
+                    int n = numero;
+                    actualizar(filaId, f -> {
+                        f.registrosCargados += d.aceptados();
+                        f.estadoCargue = FilaBitacora.Estado.ERROR;
+                        f.mensaje = "Wolkvox no aceptó los datos del bloque " + n + ": entraron " + d.aceptados() + " de "
+                                + (d.aceptados() + d.rechazados()) + " registros. Motivos de Wolkvox: " + d.motivo()
+                                + " Corrige la base antes de volver a cargarla.";
+                    });
+                    LOG.infof("Cargue %s a la campaña %s: Wolkvox rechazó %d registro(s) del bloque %d por sus datos (aceptó %d)",
+                            archivo, campaignId, d.rechazados(), numero, d.aceptados());
+                    return;
+                }
                 ResultadoEnvio.Rechazado rechazo = (ResultadoEnvio.Rechazado) r;
                 esperaPendiente.put(op.id(), ESPERA_RECHAZO);
                 if (intentos++ >= REINTENTOS) {
